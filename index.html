@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>La Tocata · Disquería</title>
 <meta name="claude:search" content="Intro 3D de una disquería de vinilos de noche: fachada de ladrillo mojada por la lluvia, letrero de neón, vitrinas con discos y un tocadiscos girando. Se toca o se desliza hacia arriba para que la puerta se abra y la cámara entre al local. Es la portada de una app tipo rocola o tocadiscos virtual.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#05070b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="La Tocata">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Abril+Fatface&family=Oswald:wght@500;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -19,12 +27,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <body>
 <style>
 #load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#05070b;z-index:5;transition:opacity 1.2s}
-#load b{font:400 64px/1 Yellowtail,cursive;color:#ff6b97;text-shadow:0 0 18px #ff2d6f88}
+#load img{width:min(300px,70vw);height:auto;display:block;margin:auto}
 #load span{color:var(--mute);font-size:14px}
 #load i{display:block;width:180px;height:2px;background:#ffffff1a;margin:auto;overflow:hidden}
 #load i::after{content:"";display:block;height:100%;width:var(--p,0%);background:#ff6b97;transition:width .2s}
 </style>
-<div id="load"><b>La Tocata</b><i></i><span id="lmsg">Abriendo la persiana…</span></div>
+<div id="load"><img src="assets/logo-neon.svg" alt="La Tocata" width="300"><i></i><span id="lmsg">Abriendo la persiana…</span></div>
 
 <canvas id="c"></canvas>
 
@@ -42,7 +50,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 #snd .x{display:none}#snd.off .x{display:block}#snd.off .w{display:none}
 </style>
 <div class="hud" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg><p id="hintTxt">Desliza hacia arriba o toca la puerta para entrar</p></div>
-<div class="hud" id="ver">La Tocata v0.1.1</div>
+<div class="hud" id="ver">La Tocata v0.1.2</div>
 <button id="snd" class="off" aria-label="Activar sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
 
 <style>
@@ -57,7 +65,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 </style>
 <div id="inside" role="dialog" aria-label="Dentro de la disquería">
   <h2>Bienvenido a La Tocata</h2>
-  <p>Esta es la v0.1.1: la entrada a la disquería. En la próxima versión vienen la estantería con tu música de Spotify y el tocadiscos.</p>
+  <p>Esta es la v0.1.2: la entrada a la disquería. En la próxima versión vienen la estantería con tu música de Spotify y el tocadiscos.</p>
   <div class="row"><button class="btn pri" disabled>Conectar Spotify · pronto</button><button class="btn" id="back">Volver a la calle</button></div>
 </div>
 
@@ -72,7 +80,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const $ = s => document.querySelector(s);
 const lbar = $('#load i'), lmsg = $('#lmsg');
 const prog = (p, m) => { lbar.style.setProperty('--p', p + '%'); if (m) lmsg.textContent = m; return new Promise(r => requestAnimationFrame(() => r())); };
@@ -187,15 +195,13 @@ function recordTex(label){const S=512;const [c,x]=cv(S,S);x.fillStyle='#070707';
   x.fillStyle=label;x.beginPath();x.arc(S/2,S/2,S*.165,0,7);x.fill();x.fillStyle='rgba(255,255,255,.8)';x.font='600 22px Oswald,sans-serif';x.textAlign='center';x.fillText('LA TOCATA',S/2,S/2-30);x.font='14px "DM Sans",sans-serif';x.fillText('33⅓ RPM · LADO A',S/2,S/2+44);
   x.fillStyle='#ddd';x.beginPath();x.arc(S/2,S/2,6,0,7);x.fill();return T(c)}
 
-function neonCanvas(){
-  const [c,x]=cv(1024,560);x.lineJoin='round';x.lineCap='round';x.textAlign='center';
-  const tube=(txt,font,y,col,w,core)=>{x.font=font;for(const [bl,lw,st,al] of [[60,w*2.2,col,.55],[24,w,col,1],[0,core,'#fff4f8',1]]){x.save();x.globalAlpha=al;x.shadowColor=col;x.shadowBlur=bl;x.strokeStyle=st;x.lineWidth=lw;x.strokeText(txt,512,y,980);x.restore()}};
-  tube('La Tocata','230px Yellowtail,cursive',330,'#ff2d6f',9,3.2);
-  tube('DISCOS · VINILOS','600 66px Oswald,sans-serif',480,'#35c6ff',3,1.2);
-  return c}
-function neonSmall(txt,col){const [c,x]=cv(512,160);x.textAlign='center';x.lineJoin='round';x.font='600 104px Oswald,sans-serif';
-  for(const [bl,lw,st,al] of [[40,12,col,.6],[16,6,col,1],[0,2.2,'#fff3e8',1]]){x.save();x.globalAlpha=al;x.shadowColor=col;x.shadowBlur=bl;x.strokeStyle=st;x.lineWidth=lw;x.strokeText(txt,256,118);x.restore()}return T(c)}
-
+/* neón sin shadowBlur: fondo negro opaco + mezcla aditiva, se ve igual en Safari y Chrome */
+function neonLayer(draws,W,H,glow){const [c,x]=cv(W,H);x.fillStyle='#000';x.fillRect(0,0,W,H);x.lineJoin='round';x.lineCap='round';x.textAlign='center';
+  for(const d of draws){x.font=d.font;
+    if(glow){for(let k=10;k>=1;k--){x.globalAlpha=.035;x.strokeStyle=d.col;x.lineWidth=d.w+k*k*.9;x.strokeText(d.txt,W/2,d.y,d.max)}}
+    else{x.globalAlpha=1;x.strokeStyle=d.col;x.lineWidth=d.w;x.strokeText(d.txt,W/2,d.y,d.max);x.strokeStyle='#ffe9f1';x.lineWidth=d.core;x.strokeText(d.txt,W/2,d.y,d.max)}}
+  return T(c)}
+const NEON=[{txt:'La Tocata',font:'230px Yellowtail,cursive',y:330,col:'#ff2d6f',w:7,core:2.4,max:980},{txt:'DISCOS · VINILOS',font:'600 66px Oswald,sans-serif',y:480,col:'#35c6ff',w:3,core:1,max:900}];
 function fasciaTextures(){
   const W=2048,H=178;const [c,x]=cv(W,H),[m,mx]=cv(W,H),[r,rx]=cv(W,H);
   x.fillStyle='#0d2a21';x.fillRect(0,0,W,H);grain(x,W,H,8);mx.fillStyle='#000';mx.fillRect(0,0,W,H);rx.fillStyle='#6a6a6a';rx.fillRect(0,0,W,H);
@@ -322,7 +328,8 @@ diffuseColor.rgb*=mix(.45,1.,smoothstep(0.,1.5,vW.y))*mix(.72,1.12,gn)*mix(.8,1.
   for(const s of [-1,1]){const cx=s*2.55;const g=new THREE.Mesh(new THREE.PlaneGeometry(3.42,2.14),M.glass);g.position.set(cx,1.78,.05);scene.add(g);
     const d=new THREE.Mesh(new THREE.PlaneGeometry(3.0,1.875),decalMat(decals[s<0?0:1]));d.position.set(cx,1.95,.055);scene.add(d)}
   /* letrero ABIERTO en la vitrina derecha */
-  const abierto=new THREE.Mesh(new THREE.PlaneGeometry(.9,.28),new THREE.MeshBasicMaterial({map:neonSmall('ABIERTO','#ff3b2f'),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const AB=[{txt:'ABIERTO',font:'600 104px Oswald,sans-serif',y:118,col:'#ff3b2f',w:5,core:1.6,max:480}];
+  const abierto=new THREE.Group();for(const [g,k] of [[true,.9],[false,1.6]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(.9,.28),new THREE.MeshBasicMaterial({map:neonLayer(AB,512,160,g),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,color:new THREE.Color(k,k,k)}));abierto.add(m)}
   abierto.position.set(3.55,1.2,-.04);scene.add(abierto);
   const abiertoL=new THREE.PointLight(0xff3b2f,1.2,3,2);abiertoL.position.set(3.55,1.2,.2);scene.add(abiertoL);
 
@@ -344,9 +351,9 @@ diffuseColor.rgb*=mix(.45,1.,smoothstep(0.,1.5,vW.y))*mix(.72,1.12,gn)*mix(.8,1.
   box(1.5,.07,.45,M.stone,0,.035,.2);
 
   /* letrero de neón */
-  const neonT=T(neonCanvas());
-  const neonMat=new THREE.MeshBasicMaterial({map:neonT,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,color:new THREE.Color(.05,.05,.05)});
-  const neon=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.97),neonMat);neon.position.set(0,5.25,.2);scene.add(neon);
+  const nMat=g=>new THREE.MeshBasicMaterial({map:neonLayer(NEON,1024,560,g),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,color:new THREE.Color(.05,.05,.05)});
+  const neonMat=nMat(false),glowMat=nMat(true);
+  for(const m of [glowMat,neonMat]){const n=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.97),m);n.position.set(0,5.25,m===neonMat?.21:.2);scene.add(n)}
   box(3.0,.06,.06,M.iron,0,4.55,.1);box(2.4,.05,.05,M.iron,0,5.95,.1);
   for(const x of [-1.3,-.4,.5,1.3])box(.03,.03,.18,M.steel,x,5.1,.1);
   const neonL=new THREE.PointLight(0xff2d6f,0,9,2);neonL.position.set(0,5.1,1.1);scene.add(neonL);
@@ -461,7 +468,7 @@ diffuseColor.rgb*=mix(.45,1.,smoothstep(0.,1.5,vW.y))*mix(.72,1.12,gn)*mix(.8,1.
   await prog(88,'Calentando las válvulas…');
   /* ---------- post-proceso ---------- */
   const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-  const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),LOW?.6:.85,.55,.82);composer.addPass(bloom);
+  const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),LOW?.45:.55,.45,.95);composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const film=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:{value:0},uRes:{value:new THREE.Vector2(1,1)},uFade:{value:0}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -539,8 +546,8 @@ col*=1.-d*1.15;col+=(h(vUv*uRes+fract(uTime*7.3)*91.)-.5)*.05;gl_FragColor=vec4(
     /* parpadeo ocasional del neón */
     if(t>nextGlitch){flick=R()<.5?.25:.6;nextGlitch=t+rnd(4,11);setTimeout(()=>flick=1,rnd(40,120))}
     const nv=neonOn*flick*(.97+Math.sin(t*120)*.03);
-    neonMat.color.setScalar(.06+nv*3);neonL.intensity=nv*14;neonL2.intensity=nv*5;stNeon.material.opacity=nv*.45;stBlue.material.opacity=nv*.22;
-    abierto.material.opacity=.4+.6*Math.min(1,neonOn+.2);
+    neonMat.color.setScalar(.08+nv*1.5);glowMat.color.setScalar(nv*.75);neonL.intensity=nv*8;neonL2.intensity=nv*5;stNeon.material.opacity=nv*.45;stBlue.material.opacity=nv*.22;
+    
     scene.fog.density=.034-.022*interior;
     for(const s of spinners)s.rotation.y-=dt*3.49;
     /* lluvia */

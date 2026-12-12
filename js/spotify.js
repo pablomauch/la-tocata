@@ -97,9 +97,10 @@ export const SP = {
   async transfer(dev, play){ return this.api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [dev], play: !!play }) }); }
 };
 
-/* Reproductor dentro del navegador (escritorio y Android). En iPhone/iPad y TVs no se usa: ahí suena en un equipo con Spotify. */
+/* Reproductor dentro del navegador (escritorio, Android y iPhone/iPad). En TVs no se usa: ahí suena en un equipo con Spotify. */
 const ua = navigator.userAgent;
-export const SDK_OK = !(/iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/.test(ua)) || /TV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV/i.test(ua));
+export const IS_IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/.test(ua));
+export const SDK_OK = !/TV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV/i.test(ua);
 export const SDK = {
   ready: false, id: null, player: null, onState: null, _p: null,
   load(){

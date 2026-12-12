@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS } from './spotify.js';
+import { SP, SDK, LS, IS_IOS } from './spotify.js';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -188,14 +188,19 @@ async function device(){
 function pickDevice(manual, list){
   return new Promise(res => {
     const m = $d('#dk-devs'); if(st.demo){ toast('En el modo demo suena una música de muestra en este equipo.'); return res(null); }
+    const mobile = IS_IOS || /Android/i.test(navigator.userAgent);
+    /* al volver desde la app de Spotify, refrescar la lista */
+    const back = () => { if(document.visibilityState === 'visible' && !m.hidden){ list = null; setTimeout(draw, 700); } };
+    document.addEventListener('visibilitychange', back);
     const draw = async () => { if(!list) try{ list = await SP.devices(); }catch(e){ list = []; }
-      const items = []; if(SDK.ready) items.push({ id: SDK.id, name: 'Este equipo', type: 'Navegador', sdk: true });
+      const items = []; if(SDK.ready) items.push({ id: SDK.id, name: IS_IOS ? 'Este iPhone (en la app La Tocata)' : 'Este equipo', type: 'Navegador', sdk: true });
       for(const d of list) if(d.id !== SDK.id) items.push({ id: d.id, name: d.name, type: d.type + (d.is_active ? ' · activo' : '') });
       m.innerHTML = `<div role="dialog" aria-label="Dónde suena"><h4>¿Dónde suena?</h4>${items.length ? items.map(d => `<button class="dv" data-id="${esc(d.id)}" data-sdk="${d.sdk ? 1 : ''}" aria-current="${d.id === st.dev}"><span>${esc(d.name)}</span><small>${esc(d.type)}</small></button>`).join('') : '<p>No veo equipos. Abre Spotify en tu teléfono, TV o parlante y toca Actualizar.</p>'}
-        ${SDK.ready ? '' : '<p>En iPhone, iPad y TV la música suena en un equipo que tenga Spotify abierto.</p>'}<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="dk-b" id="dv-r">Actualizar</button><button class="dk-b" id="dv-x">Cerrar</button></div></div>`;
+        ${mobile ? '<p>¿No aparece este teléfono? Abre Spotify con el botón de abajo, espera que cargue y vuelve: la lista se actualiza sola.</p>' : '<p>Si no ves el equipo que quieres, abre Spotify en él y toca Actualizar.</p>'}
+        <div style="display:flex;gap:10px;flex-wrap:wrap">${mobile ? '<a class="dk-b" id="dv-o" href="spotify:" style="text-decoration:none;background:#1db954;border-color:#1db954;color:#06140b;font-weight:700">Abrir Spotify</a>' : ''}<button class="dk-b" id="dv-r">Actualizar</button><button class="dk-b" id="dv-x">Cerrar</button></div></div>`;
       m.hidden = false;
-      m.querySelectorAll('.dv').forEach(b => b.onclick = async () => { const id = b.dataset.id; LS.set('dev', b.dataset.sdk ? 'sdk' : id); st.dev = id; m.hidden = true; devLabel(); if(st.playing){ try{ await SP.transfer(id, true); }catch(e){} } res(id); });
-      m.querySelector('#dv-r').onclick = () => { list = null; draw(); }; m.querySelector('#dv-x').onclick = () => { m.hidden = true; res(undefined); };
+      m.querySelectorAll('.dv').forEach(b => b.onclick = async () => { const id = b.dataset.id; LS.set('dev', b.dataset.sdk ? 'sdk' : id); st.dev = id; m.hidden = true; document.removeEventListener('visibilitychange', back); SDK.activate(); devLabel(); if(st.playing){ try{ await SP.transfer(id, true); }catch(e){} } res(id); });
+      m.querySelector('#dv-r').onclick = () => { list = null; draw(); }; m.querySelector('#dv-x').onclick = () => { m.hidden = true; document.removeEventListener('visibilitychange', back); res(undefined); };
       (m.querySelector('.dv') || m.querySelector('#dv-r')).focus({ preventScroll: true }); };
     draw();
   });

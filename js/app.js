@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP, SDK } from './spotify.js?v=0.7.3';
-import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.3';
-import { demoAlbums, demoTracks } from './demo.js?v=0.7.3';
-import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.3';
-import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.3';
+import { SP, SDK } from './spotify.js?v=0.7.4';
+import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.4';
+import { demoAlbums, demoTracks } from './demo.js?v=0.7.4';
+import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.4';
+import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.4';
 
-export const VERSION = '0.7.3';
+export const VERSION = '0.7.4';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -273,12 +273,11 @@ function loop(now){
   if(iOn){ if(sOn) applyBob($('#inside')); if(state === 'inside' && !reduced){ inside.cam.z = INZ + (Math.sin(tBase * .12) + 1) * .015; } inside.apply(); applyBob($('#inside')); if(active === 'inside') placeHot(); }
 }
 
-/* ---------- versiones nuevas: solo se recarga en la fachada, nunca adentro ---------- */
-const reloadTo = v => location.replace(location.pathname + '?v=' + encodeURIComponent(v || Date.now()));
-async function checkUpdate(){
-  if(state !== 'street' && state !== 'intro') return;
-  try{ const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json();
-    if(j.version && j.version !== VERSION && (state === 'street' || state === 'intro')) reloadTo(j.version); }catch(e){}
+/* ---------- deslizar hacia abajo en la fachada: recargar con la última versión publicada ---------- */
+async function refresh(){
+  const p = $('#ptr'); p.classList.add('go'); p.querySelector('span').textContent = 'Actualizando…';
+  let v = Date.now(); try{ const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); v = (await r.json()).version + '-' + Date.now(); }catch(e){}
+  location.replace(location.pathname + '?v=' + encodeURIComponent(v));
 }
 /* ---------- arranque ---------- */
 export async function start(){
@@ -303,8 +302,15 @@ export async function start(){
   addEventListener('resize', () => { street.build(); inside.build(); sizeRain(); setClipSrc(); });
   /* gestos */
   let sy = null, sx = 0;
-  $('#street').addEventListener('pointerdown', e => { sy = e.clientY; sx = e.clientX; });
-  $('#street').addEventListener('pointerup', e => { if(sy === null) return; const dy = e.clientY - sy, dx = e.clientX - sx; sy = null; if(dy < -30 || Math.hypot(dx, dy) < 12) enter(); });
+  const ptr = $('#ptr'), PULL = 90;
+  $('#street').addEventListener('pointerdown', e => { if(state !== 'street') return; sy = e.clientY; sx = e.clientX; ptr.style.transition = 'none'; });
+  $('#street').addEventListener('pointermove', e => { if(sy === null) return; const dy = e.clientY - sy;
+    if(dy > 0){ const d = Math.min(140, dy * .6); ptr.style.transform = `translate(-50%,${d}px)`; ptr.style.opacity = Math.min(1, dy / PULL); ptr.classList.toggle('ready', dy > PULL); ptr.querySelector('span').textContent = dy > PULL ? 'Suelta para actualizar' : 'Desliza para actualizar'; } });
+  const endPull = () => { ptr.style.transition = ''; ptr.style.transform = ''; ptr.style.opacity = 0; ptr.classList.remove('ready'); };
+  $('#street').addEventListener('pointerup', e => { if(sy === null) return; const dy = e.clientY - sy, dx = e.clientX - sx; sy = null;
+    if(dy > PULL && state === 'street'){ ptr.style.transform = 'translate(-50%,70px)'; ptr.style.opacity = 1; return refresh(); }
+    endPull(); if(dy < -30 || Math.hypot(dx, dy) < 12) enter(); });
+  $('#street').addEventListener('pointercancel', () => { sy = null; endPull(); });
   addEventListener('keydown', e => { const k = e.key;
     if(state === 'street' && ['Enter', ' ', 'ArrowUp', 'MediaPlayPause'].includes(k)){ e.preventDefault(); enter(); }
     else if(state === 'inside'){
@@ -313,8 +319,7 @@ export async function start(){
   $('#snd').addEventListener('click', e => { e.stopPropagation(); initAudio(); SND.muted = !SND.muted; $('#snd').classList.toggle('off', SND.muted); $('#snd').setAttribute('aria-label', SND.muted ? 'Activar sonido' : 'Silenciar'); rainVol(active === 'street' ? .45 : .08); });
   if(isTV) $('#hintTxt').textContent = 'Pulsa OK en el control para entrar';
   window.__tocata = { enter, leave, openCrate, get state(){ return state; }, version: VERSION };
-  $('#ver').textContent = 'La Tocata v' + VERSION; $('#upd').onclick = e => { e.stopPropagation(); reloadTo(); };
-  checkUpdate(); setInterval(checkUpdate, 120000); document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkUpdate(); });
+  $('#ver').textContent = 'La Tocata v' + VERSION;
   requestAnimationFrame(loop);
   $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 1200);
   if(auth){ Object.assign(inside.cam, { z: INZ }); showScene('inside'); state = 'inside'; hotLayer.classList.add('on');

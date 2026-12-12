@@ -5,7 +5,7 @@ import { demoAlbums, demoTracks } from './demo.js';
 import { initCrate, showCrate, hideCrate } from './crate.js';
 import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.6.0';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -156,7 +156,22 @@ function hotspot(id){
 
 /* ---------- transiciones caminando ---------- */
 function unmuteOnGesture(){ initAudio(); if(SND.muted){ SND.muted = false; $('#snd').classList.remove('off'); $('#snd').setAttribute('aria-label', 'Silenciar'); } }
+/* entrada en video (clip de caminata hasta adentro); si no se puede reproducir, se camina sobre las fotos */
 async function enter(){
+  if(state !== 'street') return; const vid = $('#vin'); if(!vid || vid.error) return enterWalk();
+  state = 'busy'; unmuteOnGesture(); $('#hint').classList.remove('on');
+  vid.currentTime = 0; vid.muted = SND.muted; vid.volume = 1;
+  try{ await vid.play(); }catch(e){ state = 'street'; return enterWalk(); }
+  rainVol(.12, false);
+  await tween(420, k => { vid.style.opacity = k; }, ease.out);
+  /* detrás del video queda lista la tienda */
+  showScene('inside'); Object.assign(inside.cam, { z: INZ, fx: null, fy: null, cx: null, cy: null, blur: 0, bright: 1 }); inLight = .82;
+  await new Promise(r => { const t = setTimeout(r, (vid.duration || 6) * 1000 + 1200); vid.onended = () => { clearTimeout(t); r(); }; });
+  rainVol(.08, true);
+  await tween(650, k => { vid.style.opacity = 1 - k; }, ease.io); vid.pause();
+  state = 'inside'; hotLayer.classList.add('on'); panel();
+}
+async function enterWalk(){
   if(state !== 'street') return; state = 'busy'; unmuteOnGesture(); rainVol(.45, false); $('#hint').classList.remove('on');
   const v = street.v, c = street.cam, [dx, dy, dw, dh] = v.door, door = [dx + dw / 2, dy + dh * .52];
   /* la tienda queda debajo, visible por el hueco de la puerta */

@@ -2,7 +2,7 @@
 
 Disquería y tocadiscos virtual conectado a Spotify, para teléfono, iPad, smart TV y Chromecast.
 
-**Versión actual:** v0.5.0: puerta recortada con vidrio transparente (se ve la tienda real a través) y batea dentro de la tienda. Sobre fotos reales: fachada con neón y lluvia, interior con bateas, cajón para hojear discos y tocadiscos visto desde arriba con brazo arrastrable.
+**Versión actual:** v0.6.0: entrada con video (clip generado en Kling). Antes, v0.5.0: puerta recortada con vidrio transparente (se ve la tienda real a través) y batea dentro de la tienda. Sobre fotos reales: fachada con neón y lluvia, interior con bateas, cajón para hojear discos y tocadiscos visto desde arriba con brazo arrastrable.
 
 - Toca o desliza hacia arriba para entrar (en el TV: botón OK).
 - `?lite` en la URL fuerza el modo liviano para equipos con poca GPU.

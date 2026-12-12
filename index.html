@@ -52,11 +52,13 @@ button{font-family:inherit}
 .lamp{background:radial-gradient(circle,#ffd9a088 0,#ffb86022 40%,#0000 70%);mix-blend-mode:screen;pointer-events:none}
 .ripples{pointer-events:none;mix-blend-mode:screen;opacity:.9}
 #rain{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+#vin{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:3;opacity:0;pointer-events:none;background:#000}
 #flash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(60% 60% at 50% 55%,#ffd7a0,#b8641e 60%,#2a1206)}
 </style>
 <div id="load"><img src="assets/logo-neon.svg" alt="La Tocata" width="300"><i></i></div>
 <div class="scene" id="street" aria-label="Fachada de la disquería"></div>
 <div class="scene" id="inside" aria-label="Interior de la disquería"></div>
+<video id="vin" src="img/entrada-h.mp4" playsinline webkit-playsinline preload="auto" aria-hidden="true"></video>
 
 <style>
 .hud{position:fixed;z-index:4;pointer-events:none}
@@ -72,7 +74,7 @@ button{font-family:inherit}
 body:has(#crate.on) #snd,body:has(#deck.on) #snd{display:none}
 </style>
 <div class="hud" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg><p id="hintTxt">Desliza hacia arriba o toca la puerta para entrar</p></div>
-<div class="hud" id="ver">La Tocata v0.5.1</div>
+<div class="hud" id="ver">La Tocata v0.6.0</div>
 <button id="snd" class="off" aria-label="Activar sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
 
 <style>

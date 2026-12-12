@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="La Tocata">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Abril+Fatface&family=Oswald:wght@500;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Abril+Fatface&family=Oswald:wght@500;600&family=DM+Sans:wght@400;500;700&family=Permanent+Marker&family=VT323&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#f4ede4;--mute:#b9b0a6;--accent:#ff3d7a}
 *{box-sizing:border-box;min-width:0}
@@ -50,7 +50,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 #snd .x{display:none}#snd.off .x{display:block}#snd.off .w{display:none}
 </style>
 <div class="hud" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg><p id="hintTxt">Desliza hacia arriba o toca la puerta para entrar</p></div>
-<div class="hud" id="ver">La Tocata v0.1.2</div>
+<div class="hud" id="ver">La Tocata v0.2.0</div>
 <button id="snd" class="off" aria-label="Activar sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
 
 <style>
@@ -65,9 +65,16 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 </style>
 <div id="inside" role="dialog" aria-label="Dentro de la disquería">
   <h2>Bienvenido a La Tocata</h2>
-  <p>Esta es la v0.1.2: la entrada a la disquería. En la próxima versión vienen la estantería con tu música de Spotify y el tocadiscos.</p>
-  <div class="row"><button class="btn pri" disabled>Conectar Spotify · pronto</button><button class="btn" id="back">Volver a la calle</button></div>
+  <div id="in-body"></div>
 </div>
+<style>
+#inside .cid{display:grid;gap:8px;margin:0 0 14px}
+#inside ol{margin:0 0 4px;padding-left:20px;color:var(--mute);font-size:14.5px;display:grid;gap:4px}
+#inside code{display:block;margin-top:4px;padding:6px 8px;border-radius:8px;background:#ffffff12;color:#f6dfa4;font-size:13px;overflow-wrap:anywhere}
+#inside input{min-height:44px;border-radius:10px;border:1px solid #ffffff33;background:#00000066;color:var(--ink);padding:0 12px;font:16px "DM Sans",sans-serif}
+#inside .err{color:#ff8fa8}
+#inside .lnk{background:none;border:0;color:#ff8fb0;font:inherit;font-size:14px;cursor:pointer;min-height:44px;padding:0}
+</style>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -79,8 +86,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SP, LS } from './js/spotify.js';
+import { initShelf, showShelf, hideShelf } from './js/shelf.js';
+import { initDeck, openDeck, closeDeck } from './js/deck.js';
 
-const VERSION = '0.1.2';
+const VERSION = '0.2.0';
 const $ = s => document.querySelector(s);
 const lbar = $('#load i'), lmsg = $('#lmsg');
 const prog = (p, m) => { lbar.style.setProperty('--p', p + '%'); if (m) lmsg.textContent = m; return new Promise(r => requestAnimationFrame(() => r())); };
@@ -186,7 +196,8 @@ function coverAtlas(){
     x.strokeStyle='rgba(255,255,255,.07)';x.lineWidth=s*.05;x.beginPath();x.arc(s*.5,s*.5,s*.4,0,7);x.stroke();
     const vg=x.createRadialGradient(s/2,s/2,s*.3,s/2,s/2,s*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,25,10,.35)');x.fillStyle=vg;x.fillRect(0,0,s,s);
     x.restore()});
-  grain(x,S,S,16);return T(c)}
+  grain(x,S,S,16);ATLAS=c;return T(c)}
+let ATLAS=null;
 function coverTex(atlas,i){const t=atlas.clone();t.repeat.set(.25,.25);t.offset.set((i%4)*.25,.75-Math.floor(i/4)*.25);t.needsUpdate=true;return t}
 
 function recordTex(label){const S=512;const [c,x]=cv(S,S);x.fillStyle='#070707';x.beginPath();x.arc(S/2,S/2,S/2,0,7);x.fill();
@@ -236,6 +247,7 @@ function spineTex(){const [c,x]=cv(32,256);x.fillStyle='#ccc';x.fillRect(0,0,32,
 /* ---------- escena ---------- */
 async function main(){
   await prog(4,'Afinando la púa…');
+  const auth=await SP.handleRedirect();
   try{await Promise.race([Promise.all(['300px Yellowtail','118px "Abril Fatface"','600 70px Oswald','16px "DM Sans"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))])}catch(e){}
 
   const canvas=$('#c');
@@ -502,6 +514,23 @@ col*=1.-d*1.15;col+=(h(vUv*uRes+fract(uTime*7.3)*91.)-.5)*.05;gl_FragColor=vec4(
     const hum=AC.createOscillator();hum.type='sawtooth';hum.frequency.value=100;const hl=AC.createBiquadFilter();hl.type='lowpass';hl.frequency.value=320;const hg=AC.createGain();hg.gain.value=.012;hum.connect(hl).connect(hg).connect(ambG);hum.start()}catch(e){AC=null}}
   function setAmb(v){if(!AC)return;ambG.gain.setTargetAtTime(muted?0:v,AC.currentTime,.4)}
   function bell(){if(!AC||muted)return;const t=AC.currentTime;[[0,2093],[.16,2637]].forEach(([dt,f])=>{[1,2.76,5.4].forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f*m*(i?1.003:1);g.gain.setValueAtTime(0,t+dt);g.gain.linearRampToValueAtTime(.09/(i+1),t+dt+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dt+1.6/(i+1));o.connect(g).connect(master);o.start(t+dt);o.stop(t+dt+1.7)})})}
+  let noiseBuf=null;const nb=()=>{if(noiseBuf)return noiseBuf;const n=AC.sampleRate*2;noiseBuf=AC.createBuffer(1,n,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return noiseBuf};
+  function burst(dur,f,q,vol,type='bandpass'){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource();s.buffer=nb();const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(b).connect(g).connect(master);s.start(t);s.stop(t+dur+.05)}
+  function sfx(k){initAudio();if(!AC)return;if(AC.state==='suspended')AC.resume();
+    if(k==='flip'){burst(.16,2400,.7,.07);burst(.08,700,1,.05)}
+    else if(k==='pull'){burst(.5,1800,.5,.06)}
+    else if(k==='drop'){burst(.09,140,1,.35,'lowpass');setTimeout(()=>burst(.35,3200,.8,.05),60)}}
+  /* crujido del vinilo y música de muestra (modo demo) */
+  let crackG=null,demoG=null,demoTimer=null;
+  function crackle(on){if(!AC)return;if(!crackG){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++){d[i]=(Math.random()*2-1)*.02;if(Math.random()<.0006)d[i]=(Math.random()*2-1)*.9}
+      const s=AC.createBufferSource();s.buffer=b;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=2500;f.Q.value=.4;crackG=AC.createGain();crackG.gain.value=0;s.connect(f).connect(crackG).connect(master);s.start()}
+    crackG.gain.setTargetAtTime(on?.5:0,AC.currentTime,.15)}
+  const CH=[[50,57,60,64,67],[43,53,57,59,64],[48,55,59,62,64],[45,55,60,64,67]];
+  function demoMusic(on){if(!AC)return;if(!demoG){demoG=AC.createGain();demoG.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;demoG.connect(lp).connect(master)}
+    demoG.gain.setTargetAtTime(on?.22:0,AC.currentTime,.3);clearInterval(demoTimer);if(!on)return;let k=0;
+    const chord=()=>{const t=AC.currentTime,c=CH[k++%4];c.forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=i?'triangle':'sine';o.frequency.value=440*2**((m-69)/12)*(i?1:.5);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(i?.05:.12,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+2.3);o.connect(g).connect(demoG);o.start(t);o.stop(t+2.4)});
+      [0,.6,1.2,1.8].forEach((dt,j)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=440*2**((c[2+(j%3)]+12-69)/12);g.gain.setValueAtTime(0,t+dt);g.gain.linearRampToValueAtTime(.035,t+dt+.02);g.gain.exponentialRampToValueAtTime(.001,t+dt+.5);o.connect(g).connect(demoG);o.start(t+dt);o.stop(t+dt+.55)})};
+    chord();demoTimer=setInterval(chord,2400)}
   $('#snd').addEventListener('click',e=>{e.stopPropagation();initAudio();if(AC&&AC.state==='suspended')AC.resume();muted=!muted;$('#snd').classList.toggle('off',muted);$('#snd').setAttribute('aria-label',muted?'Activar sonido':'Silenciar');setAmb(state==='in'?.08:.5)});
 
   /* ---------- entrar / salir ---------- */
@@ -512,28 +541,55 @@ col*=1.-d*1.15;col+=(h(vUv*uRes+fract(uTime*7.3)*91.)-.5)*.05;gl_FragColor=vec4(
     await tween(1700,k=>{cam.pos.lerpVectors(p0,p1,k);cam.look.lerpVectors(l0,l1,k)});
     setAmb(.08);
     await tween(2300,k=>{cam.pos.lerpVectors(p1,p2,k);cam.look.lerpVectors(l1,l2,k);interior=k});
-    state='in';$('#inside').classList.add('on');$('#back').focus({preventScroll:true})}
+    state='in';panel()}
   async function leave(){if(state!=='in')return;state='busy';$('#inside').classList.remove('on');
     const p0=cam.pos.clone(),l0=cam.look.clone(),p1=P(0,1.56,1.7),l1=P(0,1.6,4);
     await tween(2000,k=>{cam.pos.lerpVectors(p0,p1,k);cam.look.lerpVectors(l0,l1,k);interior=1-k});
     setAmb(.5);tween(1400,k=>door.rotation.y=1.38*(1-k));
     const l2=base.look.clone();await tween(2000,k=>{cam.pos.lerpVectors(p1,base.pos,k);cam.look.lerpVectors(l1,l2,k)});
     state='out';$('#hint').classList.add('on')}
-  $('#back').addEventListener('click',leave);
+  /* ---------- panel dentro de la tienda: conectar Spotify / modo demo ---------- */
+  let DEMO=false;
+  const escH=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function panel(msg,askCid){const b=$('#in-body');let h='';
+    if(msg)h+=`<p class="err">${escH(msg)}</p>`;
+    if(SP.connected){h+=`<p>Conectado a Spotify${SP.me?' como <b>'+escH(SP.me)+'</b>':''}. Tus álbumes y playlists están en la batea.</p><div class="row"><button class="btn pri" id="in-shelf">Abrir la batea</button><button class="btn" id="back">Volver a la calle</button></div>`}
+    else if(SP.cid&&!askCid){h+=`<p>Conecta tu cuenta Premium de Spotify para hojear tus discos y tocarlos en el tocadiscos.</p><div class="row"><button class="btn pri" id="in-go">Conectar Spotify</button><button class="btn" id="in-demo">Probar sin Spotify</button><button class="btn" id="back">Volver a la calle</button></div><button class="lnk" id="in-cid">Usar otra app de Spotify (Client ID)</button>`}
+    else{h+=`<p>Para conectar Spotify necesitas una app propia en Spotify (gratis):</p><ol><li>Entra a developer.spotify.com y crea una app (Web API y Web Playback SDK).</li><li>En Redirect URIs pega esta dirección:<code>${escH(SP.redirect())}</code></li><li>Copia el Client ID y pégalo aquí.</li></ol><div class="cid"><input id="in-cidv" placeholder="Client ID" autocomplete="off" spellcheck="false" value="${escH(SP.cid)}"></div><div class="row"><button class="btn pri" id="in-go">Conectar Spotify</button><button class="btn" id="in-demo">Probar sin Spotify</button><button class="btn" id="back">Volver a la calle</button></div>`}
+    b.innerHTML=h;$('#inside').classList.add('on');
+    const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+    on('#back',leave);on('#in-shelf',()=>openShelf(false));on('#in-demo',()=>openShelf(true));on('#in-cid',()=>panel('',true));
+    on('#in-go',async()=>{const v=$('#in-cidv');if(v)SP.setCid(v.value);if(!SP.cid)return panel('Pega el Client ID de tu app de Spotify.',true);try{await SP.login()}catch(e){panel(e.message,true)}});
+    const f=b.querySelector('.btn.pri');f&&f.focus({preventScroll:true})}
+  /* discos de muestra para el modo demo */
+  const DEMO_T=['Lado A','Medianoche','Vereda mojada','Neón','La última pieza','Ruta 68','Aguja y polvo','Tocata y fuga','Baile lento','Bis'];
+  function demoAlbums(tab){if(!ATLAS)return[];const out=COVERS.map(([band,title],i)=>{const [c,x]=cv(512,512);x.drawImage(ATLAS,(i%4)*512,Math.floor(i/4)*512,512,512,0,0,512,512);return{id:'demo'+i,kind:'demo',name:title,artist:band.charAt(0)+band.slice(1).toLowerCase(),img:c.toDataURL('image/jpeg',.86),year:String(1968+i*3)}});
+    return tab==='albums'?out:tab==='playlists'?out.slice(4).concat(out.slice(0,4)).reverse():out.filter((_,i)=>i%3===0)}
+  function demoTracks(rec){const n=6+(rec.name.length%4);let r=mulberry32(rec.name.length*977);return [...Array(n)].map((_,i)=>({n:i+1,name:DEMO_T[(i+rec.name.length)%DEMO_T.length],ms:Math.round((150+r()*130)*1000),uri:'demo:'+i}))}
+  const shelfHooks={demo:()=>DEMO,demoAlbums,sfx,onBack:()=>{hideShelf();resumeStreet();state='in';panel()},onConnect:()=>{hideShelf();resumeStreet();state='in';panel()},
+    onPick:rec=>{hideShelf();openDeck(rec,{demo:DEMO,tracks:DEMO?demoTracks(rec):null})}};
+  const deckHooks={sfx,audio:()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume()},onBack:()=>{closeDeck();showShelf()},
+    playing:(v,local)=>{crackle(v&&local);if(DEMO)demoMusic(v)}};
+  let uiReady=false;
+  function openShelf(demo){if(!uiReady){initShelf(shelfHooks);initDeck(deckHooks);uiReady=true}
+    DEMO=demo;$('#inside').classList.remove('on');state='shelf';setAmb(0);pauseStreet();showShelf()}
 
   /* gestos: deslizar hacia arriba, tocar, teclado/control */
   let sy=null,sx=0;const par=new THREE.Vector2(),parT=new THREE.Vector2();
   canvas.addEventListener('pointerdown',e=>{sy=e.clientY;sx=e.clientX});
   canvas.addEventListener('pointerup',e=>{if(sy===null)return;const dy=e.clientY-sy,dx=e.clientX-sx;sy=null;if(dy<-30||Math.hypot(dx,dy)<12)enter()});
   canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')parT.set(e.clientX/innerWidth-.5,e.clientY/innerHeight-.5)});
-  addEventListener('keydown',e=>{if(['Enter',' ','ArrowUp','MediaPlayPause'].includes(e.key)){if(state==='out'){e.preventDefault();enter()}}if(['Escape','Backspace','GoBack','BrowserBack','ArrowDown'].includes(e.key)&&state==='in'){e.preventDefault();leave()}});
+  addEventListener('keydown',e=>{if(['Enter',' ','ArrowUp','MediaPlayPause'].includes(e.key)){if(state==='out'){e.preventDefault();enter()}}if(['Escape','Backspace','GoBack','BrowserBack'].includes(e.key)&&state==='in'&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){e.preventDefault();leave()}});
 
   await prog(100,'Listo');
   $('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),1300);
 
   /* intro: acercarse y encender el neón */
   const introStart=performance.now();
-  (async()=>{const p0=cam.pos.clone();tween(4200,k=>{cam.pos.lerpVectors(p0,base.pos,k)});
+  if(auth){/* volvemos de Spotify: directo adentro */
+    door.rotation.y=1.38;interior=1;neonOn=1;cam.pos.set(0,1.6,-2.4);cam.look.set(0,1.35,-9);tween(900,k=>film.uniforms.uFade.value=k,t=>t);state='in';
+    if(auth==='ok'&&SP.connected)setTimeout(()=>openShelf(false),700);else panel('Spotify no autorizó la conexión. Revisa que la Redirect URI de tu app sea exactamente la dirección indicada.');
+  }else(async()=>{const p0=cam.pos.clone();tween(4200,k=>{cam.pos.lerpVectors(p0,base.pos,k)});
     tween(1600,k=>film.uniforms.uFade.value=k,t=>t);
     await new Promise(r=>setTimeout(r,1400));
     const seq=[1,0,1,0,0,1,.3,1,0,1];for(const v of seq){neonOn=v;await new Promise(r=>setTimeout(r,v?rnd(60,160):rnd(50,120)))}neonOn=1;
@@ -541,7 +597,7 @@ col*=1.-d*1.15;col+=(h(vUv*uRes+fract(uTime*7.3)*91.)-.5)*.05;gl_FragColor=vec4(
 
   /* ---------- bucle ---------- */
   const clock=new THREE.Clock();let flick=1,nextGlitch=3,fpsAcc=0,fpsN=0,checked=false;
-  renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
+  const streetLoop=()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
     for(let i=tweens.length-1;i>=0;i--){const w=tweens[i],k=Math.min(1,(now-w.t0)/w.dur);w.fn(w.e(k));if(k>=1){tweens.splice(i,1);w.res()}}
     /* parpadeo ocasional del neón */
     if(t>nextGlitch){flick=R()<.5?.25:.6;nextGlitch=t+rnd(4,11);setTimeout(()=>flick=1,rnd(40,120))}
@@ -560,8 +616,11 @@ col*=1.-d*1.15;col+=(h(vUv*uRes+fract(uTime*7.3)*91.)-.5)*.05;gl_FragColor=vec4(
     film.uniforms.uTime.value=t;composer.render(dt);
     /* si el equipo va lento, bajar resolución */
     if(!checked&&t>2){fpsAcc+=dt;fpsN++;if(fpsN===90){checked=true;const fps=fpsN/fpsAcc;if(fps<32&&PR>1){PR=1;renderer.setPixelRatio(1);frame()}}}
-  });
-  window.__tocata={enter,leave,get state(){return state},version:VERSION};
+  };
+  renderer.setAnimationLoop(streetLoop);
+  const pauseStreet=()=>{renderer.setAnimationLoop(null);canvas.style.visibility='hidden'};
+  const resumeStreet=()=>{canvas.style.visibility='';clock.getDelta();renderer.setAnimationLoop(streetLoop)};
+  window.__tocata={enter,leave,openShelf,get state(){return state},version:VERSION};
 }
 main().catch(e=>{lmsg.textContent='Este equipo no pudo cargar la escena 3D ('+e.message+')';console.error(e)});
 </script>

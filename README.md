@@ -2,7 +2,7 @@
 
 Disquería y tocadiscos virtual conectado a Spotify, para teléfono, iPad, smart TV y Chromecast.
 
-**Versión actual:** v0.1.2, la intro: fachada nocturna de la disquería y la entrada al local.
+**Versión actual:** v0.2.0: intro de la disquería, batea con tus discos de Spotify y tocadiscos 3D.
 
 - Toca o desliza hacia arriba para entrar (en el TV: botón OK).
 - `?lite` en la URL fuerza el modo liviano para equipos con poca GPU.

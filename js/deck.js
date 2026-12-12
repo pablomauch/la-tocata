@@ -177,10 +177,12 @@ async function poll(){ if(st.demo || !SP.connected) return;
   }catch(e){} }
 async function device(){
   const saved = LS.get('dev', null);
-  if(saved === 'sdk' && SDK.ready) return (st.dev = SDK.id);
+  /* el reproductor propio (este equipo) es la opción por defecto: si aún carga, esperarlo un poco */
+  if(!SDK.ready && (!saved || saved === 'sdk')){ toast('Preparando el reproductor…'); await Promise.race([SDK.load(), wait(7000)]); }
+  if((saved === 'sdk' || !saved) && SDK.ready){ if(!saved){ LS.set('dev', 'sdk'); toast(IS_IOS ? 'Suena en este iPhone' : 'Suena en este equipo'); } return (st.dev = SDK.id); }
   let list = []; try{ list = await SP.devices(); }catch(e){}
   if(saved && list.some(d => d.id === saved)) return (st.dev = saved);
-  if(SDK.ready && !saved) return (st.dev = SDK.id);
+  if(SDK.ready) return (st.dev = SDK.id);
   const a = list.find(d => d.is_active); if(a) return (st.dev = a.id);
   if(list.length === 1) return (st.dev = list[0].id);
   return pickDevice(false, list);

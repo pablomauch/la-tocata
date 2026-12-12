@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP } from './spotify.js';
+import { SP, SDK } from './spotify.js';
 import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js';
 import { demoAlbums, demoTracks } from './demo.js';
 import { initCrate, showCrate, hideCrate } from './crate.js';
 import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js';
 
-export const VERSION = '0.7.1';
+export const VERSION = '0.7.2';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -292,6 +292,7 @@ export async function start(){
   initDeck({ sfx, audio: initAudio, onBack: async () => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'); showCrate(); await turnTo(dk, cr, -1); closeDeck(); state = 'crate'; },
     onStore: () => { if(state === 'busy') return; closeDeck(); backInside('deck'); }, playing: (v, local) => { crackle(v && local); if(DEMO) demoMusic(v); } });
   initClips();
+  if(SP.connected) SDK.load();   /* el reproductor del navegador queda listo antes de llegar al tocadiscos */
   addEventListener('resize', () => { street.build(); inside.build(); sizeRain(); setClipSrc(); });
   /* gestos */
   let sy = null, sx = 0;

@@ -5,7 +5,7 @@ import { demoAlbums, demoTracks } from './demo.js';
 import { initCrate, showCrate, hideCrate } from './crate.js';
 import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -156,19 +156,25 @@ function hotspot(id){
 
 /* ---------- transiciones caminando ---------- */
 function unmuteOnGesture(){ initAudio(); if(SND.muted){ SND.muted = false; $('#snd').classList.remove('off'); $('#snd').setAttribute('aria-label', 'Silenciar'); } }
-/* entrada en video (clip de caminata hasta adentro); si no se puede reproducir, se camina sobre las fotos */
+/* ---------- clips de video entre escenas (generados con Kling) ---------- */
+const CLIPS = { entrada: 'entrada', batea: 'batea', tocadiscos: 'tocadiscos' }, vids = {};
+const orient = () => innerWidth / innerHeight >= 1.05 ? 'h' : 'v';
+function initClips(){ for(const n in CLIPS){ const v = document.createElement('video'); v.className = 'clip'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'auto'; v.setAttribute('aria-hidden', 'true'); v.dataset.n = n; document.body.appendChild(v); vids[n] = v; } setClipSrc(); }
+function setClipSrc(){ const o = orient(); for(const n in vids){ const src = `img/clip-${n}-${o}.mp4`; if(!vids[n].src.endsWith(src)){ vids[n].src = src; vids[n].load(); } } }
+/* reproduce un clip sobre la escena actual; antes de desvanecerlo, `under` deja lista la escena siguiente */
+async function playClip(n, under){
+  const v = vids[n]; if(!v || v.error) return false;
+  v.currentTime = 0; v.muted = SND.muted; v.volume = 1;
+  try{ await v.play(); }catch(e){ return false; }
+  await tween(380, k => { v.style.opacity = k; }, ease.out);
+  await new Promise(r => { const t = setTimeout(r, (v.duration || 8) * 1000 + 1500); v.onended = () => { clearTimeout(t); r(); }; });
+  under && under();
+  await tween(550, k => { v.style.opacity = 1 - k; }, ease.io); v.pause(); return true;
+}
 async function enter(){
-  if(state !== 'street') return; const vid = $('#vin'); if(!vid || vid.error) return enterWalk();
-  state = 'busy'; unmuteOnGesture(); $('#hint').classList.remove('on');
-  vid.currentTime = 0; vid.muted = SND.muted; vid.volume = 1;
-  try{ await vid.play(); }catch(e){ state = 'street'; return enterWalk(); }
-  rainVol(.12, false);
-  await tween(420, k => { vid.style.opacity = k; }, ease.out);
-  /* detrás del video queda lista la tienda */
-  showScene('inside'); Object.assign(inside.cam, { z: INZ, fx: null, fy: null, cx: null, cy: null, blur: 0, bright: 1 }); inLight = .82;
-  await new Promise(r => { const t = setTimeout(r, (vid.duration || 6) * 1000 + 1200); vid.onended = () => { clearTimeout(t); r(); }; });
-  rainVol(.08, true);
-  await tween(650, k => { vid.style.opacity = 1 - k; }, ease.io); vid.pause();
+  if(state !== 'street') return; state = 'busy'; unmuteOnGesture(); $('#hint').classList.remove('on'); rainVol(.12, false);
+  const ok = await playClip('entrada', () => { showScene('inside'); Object.assign(inside.cam, { z: INZ, fx: null, fy: null, cx: null, cy: null, blur: 0, bright: 1 }); inLight = .82; rainVol(.08, true); });
+  if(!ok){ state = 'street'; return enterWalk(); }
   state = 'inside'; hotLayer.classList.add('on'); panel();
 }
 async function enterWalk(){
@@ -209,6 +215,7 @@ async function leave(){
 async function openCrate(demo, id, note){
   if(state === 'busy') return; const from = state; state = 'busy'; DEMO = demo; $('#panel').classList.remove('on'); hotLayer.classList.remove('on'); initAudio();
   const cr = $('#crate');
+  if(from === 'inside' && await playClip('batea', () => { showScene(null); rainVol(0); showCrate(note, { lean: true }); })){ state = 'crate'; return; }
   if(from === 'inside'){ const h = inside.v.hot.find(x => x.id === id) || inside.v.hot[0], ic = inside.cam, z0 = ic.z, fx0 = ic.fx ?? inside.v.focus[0], fy0 = ic.fy ?? inside.v.focus[1];
     await walk(1600, 3, 'stepIn', k => { ic.z = approach(z0, 2.1, k); ic.fx = lerp(fx0, h.x, k); ic.fy = lerp(fy0, h.y, k); });
     showCrate(note); cr.style.transition = 'none'; cr.style.opacity = 0; cr.style.transform = 'translateY(-14%) scale(1.12)';
@@ -279,10 +286,13 @@ export async function start(){
   await Promise.all(first.map(s => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { done++; lbar.style.setProperty('--p', done / first.length * 100 + '%'); r(); }; i.src = s; })));
   pre.forEach(s => { const i = new Image(); i.src = s; });
   initCrate({ demo: () => DEMO, demoAlbums, sfx, onBack: () => backInside('crate'), onConnect: () => { backInside('crate').then(() => panel('', !SP.cid)); },
-    onPick: async rec => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'); sfx('stepIn'); openDeck(rec, { demo: DEMO, tracks: DEMO ? demoTracks(rec) : null }); await turnTo(cr, dk, 1); hideCrate(); showScene(null); state = 'deck'; } });
+    onPick: async rec => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'), go = () => { hideCrate(); openDeck(rec, { demo: DEMO, tracks: DEMO ? demoTracks(rec) : null }); };
+      if(!await playClip('tocadiscos', go)){ sfx('stepIn'); openDeck(rec, { demo: DEMO, tracks: DEMO ? demoTracks(rec) : null }); await turnTo(cr, dk, 1); hideCrate(); }
+      showScene(null); state = 'deck'; } });
   initDeck({ sfx, audio: initAudio, onBack: async () => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'); showCrate(); await turnTo(dk, cr, -1); closeDeck(); state = 'crate'; },
     onStore: () => { if(state === 'busy') return; closeDeck(); backInside('deck'); }, playing: (v, local) => { crackle(v && local); if(DEMO) demoMusic(v); } });
-  addEventListener('resize', () => { street.build(); inside.build(); sizeRain(); });
+  initClips();
+  addEventListener('resize', () => { street.build(); inside.build(); sizeRain(); setClipSrc(); });
   /* gestos */
   let sy = null, sx = 0;
   $('#street').addEventListener('pointerdown', e => { sy = e.clientY; sx = e.clientX; });

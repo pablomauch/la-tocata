@@ -1,11 +1,11 @@
-/* La Tocata · la calle, la entrada y el interior de la disquería (fotos + capas animadas) */
+/* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
 import { SP } from './spotify.js';
 import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js';
 import { demoAlbums, demoTracks } from './demo.js';
 import { initCrate, showCrate, hideCrate } from './crate.js';
 import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -14,39 +14,58 @@ const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 
 /* ---------- coordenadas dentro de cada foto ---------- */
 const STREET = {
-  h: { src: 'img/fachada-h.jpg', w: 1535, h: 1024, focus: [767, 470], board: [300, 128, 1020, 128], door: [800, 600], lamps: [[175, 140, 260], [205, 335, 120]], ground: 840, refl: [810, 900, 520, 150] },
-  v: { src: 'img/fachada-v.jpg', w: 940, h: 1672, focus: [470, 980], board: [180, 664, 625, 96], door: [488, 975], lamps: [[105, 650, 200], [55, 800, 90]], ground: 1125, refl: [492, 1190, 380, 260] }
+  h: { src: 'img/fachada-h.jpg', w: 1535, h: 1024, focus: [767, 470], board: [300, 128, 1020, 128], door: [690, 368, 225, 444], lamps: [[175, 140, 260], [205, 335, 120]], ground: 840, refl: [810, 900, 520, 150] },
+  v: { src: 'img/fachada-v.jpg', w: 940, h: 1672, focus: [470, 980], board: [180, 664, 625, 96], door: [420, 840, 138, 260], lamps: [[105, 650, 200], [55, 800, 90]], ground: 1125, refl: [492, 1190, 380, 260] }
 };
 const INSIDE = {
   h: { src: 'img/interior-h.jpg', w: 1536, h: 1024, focus: [768, 560], hot: [{ id: 'crateL', x: 345, y: 600, label: 'Batea' }, { id: 'deck', x: 860, y: 450, label: 'Tocadiscos' }, { id: 'crateR', x: 1180, y: 610, label: 'Batea' }] },
   v: { src: 'img/interior-v.jpg', w: 941, h: 1672, focus: [470, 930], hot: [{ id: 'crateL', x: 190, y: 830, label: 'Batea' }, { id: 'deck', x: 520, y: 700, label: 'Tocadiscos' }, { id: 'crateR', x: 735, y: 815, label: 'Batea' }] }
 };
+const INZ = 1.12;   // encuadre de reposo dentro de la tienda
 
 /* ---------- escena de foto con cámara ---------- */
 class Scene {
-  constructor(el, variants, onBuild){ this.el = el; this.variants = variants; this.onBuild = onBuild; this.cam = { z: 1, fx: null, fy: null, blur: 0, bright: 1 }; this.v = null; }
+  constructor(el, variants, onBuild){ this.el = el; this.variants = variants; this.onBuild = onBuild; this.cam = { z: 1, fx: null, fy: null, blur: 0, bright: 1 }; this.v = null; this.extra = null; }
   pick(){ return innerWidth / innerHeight >= 1.05 ? this.variants.h : this.variants.v; }
   build(force){ const v = this.pick(); if(v === this.v && !force) return false; this.v = v;
     this.el.innerHTML = `<div class="world" style="width:${v.w}px;height:${v.h}px"><img src="${v.src}" width="${v.w}" height="${v.h}" alt="" draggable="false"></div>`;
-    this.world = this.el.firstChild; this.onBuild && this.onBuild(this, v); return true; }
+    this.world = this.el.firstChild; this.extra = null; this.onBuild && this.onBuild(this, v); return true; }
+  s0(){ return Math.max(innerWidth / this.v.w, innerHeight / this.v.h); }
   apply(){ const vw = innerWidth, vh = innerHeight, v = this.v, c = this.cam;
-    const s = Math.max(vw / v.w, vh / v.h) * c.z, fx = c.fx ?? v.focus[0], fy = c.fy ?? v.focus[1];
-    let tx = vw / 2 - fx * s, ty = vh / 2 - fy * s; tx = Math.min(0, Math.max(vw - v.w * s, tx)); ty = Math.min(0, Math.max(vh - v.h * s, ty));
-    this.s = s; this.tx = tx; this.ty = ty;
-    this.world.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${s})`;
-    this.world.style.filter = c.blur > .05 || c.bright !== 1 ? `blur(${c.blur}px) brightness(${c.bright})` : ''; }
+    const s = this.s0() * c.z, fx = c.fx ?? v.focus[0], fy = c.fy ?? v.focus[1];
+    let tx = vw / 2 - fx * s, ty = vh / 2 - fy * s; if(v.w * s >= vw) tx = Math.min(0, Math.max(vw - v.w * s, tx)); if(v.h * s >= vh) ty = Math.min(0, Math.max(vh - v.h * s, ty));
+    this.s = s; this.tx = tx; this.ty = ty; const T = `translate3d(${tx}px,${ty}px,0) scale(${s})`;
+    this.world.style.transform = T; if(this.extra) this.extra.style.transform = T;
+    const f = c.blur > .05 || c.bright !== 1 ? `blur(${c.blur}px) brightness(${c.bright})` : ''; this.world.style.filter = f; if(this.extra) this.extra.style.filter = f; }
   scr(x, y){ return [this.tx + x * this.s, this.ty + y * this.s]; }
+  /* zoom en que la puerta ocupa una fracción de la altura de la pantalla */
+  zFor(w, h, frac){ return Math.min(frac * innerHeight / h, .56 * innerWidth / w) / this.s0(); }
+  zCover(w, h){ return Math.max(innerWidth / w, innerHeight / h) * 1.08 / this.s0(); }
 }
 
 /* ---------- tweens ---------- */
 const tweens = [];
-const ease = { io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, in: t => t * t * t, out: t => 1 - (1 - t) ** 3, lin: t => t };
-const tween = (dur, fn, e = ease.io) => new Promise(res => { if(reduced) dur = Math.min(dur, 200); tweens.push({ t0: performance.now(), dur, fn, e, res }); });
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const ease = { io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, in: t => t * t * t, out: t => 1 - (1 - t) ** 3, lin: t => t, sm: t => t * t * (3 - 2 * t) };
+const tween = (dur, fn, e = ease.io) => new Promise(res => { if(reduced) dur = Math.min(dur, 250); tweens.push({ t0: performance.now(), dur, fn, e, res }); });
+const wait = ms => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 100) : ms));
 const lerp = (a, b, k) => a + (b - a) * k;
+/* acercarse caminando: la escala aparente crece como 1/distancia */
+const approach = (z0, z1, k) => 1 / lerp(1 / z0, 1 / z1, k);
+
+/* ---------- caminar: balanceo de cabeza y pasos ---------- */
+const bob = { x: 0, y: 0, r: 0, k: 0 };
+async function walk(ms, steps, surface, fn, e = ease.sm){
+  let last = 0;
+  await tween(ms, k => { fn(e(k)); const ph = k * steps, si = Math.floor(ph + .5);
+    if(si > last && si <= steps){ last = si; sfx(surface); }
+    const env = Math.min(1, k / .12) * Math.min(1, (1 - k) / .1), A = innerHeight * .011 * env;
+    bob.y = Math.abs(Math.sin(Math.PI * ph)) * A; bob.x = Math.sin(Math.PI * ph) * A * .55; bob.r = Math.sin(Math.PI * ph) * .32 * env; bob.k = env; }, ease.lin);
+  bob.x = bob.y = bob.r = bob.k = 0;
+}
+function applyBob(el){ el.style.transform = bob.k ? `translate3d(${bob.x}px,${bob.y}px,0) rotate(${bob.r}deg) scale(1.035)` : ''; }
 
 /* ---------- la calle ---------- */
-let street, inside, state = 'intro', neonOn = 0, neonCanvas = null, neonEls = [], lampEls = [], ripples = [], rippleCv = null;
+let street, inside, state = 'intro', neonOn = 0, neonCanvas = null, neonEls = [], lampEls = [], ripples = [], rippleCv = null, leaf = null, doorLight = null;
 function drawNeon(cv, w, h){
   const x = cv.getContext('2d'), k = 2; cv.width = w * k; cv.height = h * k; x.scale(k, k);
   x.lineJoin = 'round'; x.lineCap = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -55,7 +74,7 @@ function drawNeon(cv, w, h){
   x.strokeStyle = '#ffe3ec'; x.lineWidth = fs * .026; x.strokeText('La Tocata', w / 2, h * .53, w * .92);
 }
 function buildStreet(sc, v){
-  const W = sc.world, [bx, by, bw, bh] = v.board;
+  const W = sc.world, [bx, by, bw, bh] = v.board, [dx, dy, dw, dh] = v.door;
   const nh = Math.max(bh * 1.05, bw * .19), ny = by + bh / 2 - nh / 2;
   W.insertAdjacentHTML('beforeend', `
     <div class="spill" style="left:${bx - bw * .25}px;top:${by - bh * 2.2}px;width:${bw * 1.5}px;height:${bh * 5.4}px"></div>
@@ -63,9 +82,22 @@ function buildStreet(sc, v){
     <div class="refl" style="left:${v.refl[0] - v.refl[2] / 2}px;top:${v.refl[1]}px;width:${v.refl[2]}px;height:${v.refl[3]}px"></div>
     ${v.lamps.map(([x, y, r]) => `<div class="lamp" style="left:${x - r}px;top:${y - r}px;width:${r * 2}px;height:${r * 2}px"></div>`).join('')}
     <canvas class="ripples" style="left:0;top:${v.ground}px;width:${v.w}px;height:${v.h - v.ground}px"></canvas>`);
+  /* capa de la puerta: fuera del recorte para poder girar hacia adentro */
+  sc.el.insertAdjacentHTML('beforeend', `<div class="world dl" style="width:${v.w}px;height:${v.h}px">
+    <div class="doorlight" style="left:${dx - dw * .9}px;top:${dy + dh * .97}px;width:${dw * 2.8}px;height:${dh * .9}px"></div>
+    <div class="leaf" style="left:${dx}px;top:${dy}px;width:${dw}px;height:${dh}px;background-image:url(${v.src});background-size:${v.w}px ${v.h}px;background-position:${-dx}px ${-dy}px;--p:${dw * 4.5}px"><i></i></div></div>`);
+  sc.extra = sc.el.querySelector('.dl'); leaf = sc.extra.querySelector('.leaf'); doorLight = sc.extra.querySelector('.doorlight');
   neonCanvas = W.querySelector('.neon'); drawNeon(neonCanvas, bw, nh);
   neonEls = [neonCanvas, W.querySelector('.spill'), W.querySelector('.refl')]; lampEls = [...W.querySelectorAll('.lamp')];
   rippleCv = W.querySelector('.ripples'); rippleCv.width = Math.round(v.w / 2); rippleCv.height = Math.round((v.h - v.ground) / 2); ripples = [];
+  setDoor(0);
+}
+/* abrir la puerta: hueco en la foto + hoja girando hacia adentro sobre la bisagra derecha */
+function setDoor(k){
+  if(!leaf) return; const v = street.v, [dx, dy, dw, dh] = v.door;
+  street.world.style.clipPath = k > 0 ? `path(evenodd,"M0 0H${v.w}V${v.h}H0Z M${dx + 1} ${dy}H${dx + dw - 1}V${dy + dh}H${dx + 1}Z")` : '';
+  leaf.style.transform = `perspective(var(--p)) rotateY(${-k * 98}deg)`; leaf.style.setProperty('--s', Math.min(.8, k * 1.1));
+  doorLight.style.opacity = k;
 }
 function setNeon(v){ neonEls.forEach((e, i) => { e.style.opacity = i === 0 ? .12 + v * .88 : v; }); }
 
@@ -74,11 +106,12 @@ const rainCv = document.createElement('canvas'), drops = [];
 function sizeRain(){ rainCv.width = Math.round(innerWidth * Math.min(devicePixelRatio, 1.5)); rainCv.height = Math.round(innerHeight * Math.min(devicePixelRatio, 1.5)); drops.length = 0;
   const n = isTV ? 110 : Math.round(Math.min(260, innerWidth * innerHeight / 5200)); for(let i = 0; i < n; i++) drops.push(newDrop(true)); }
 function newDrop(any){ const H = rainCv.height, W = rainCv.width, z = Math.random(); return { x: Math.random() * W * 1.2 - W * .1, y: any ? Math.random() * H : -40, l: 10 + z * 26, v: (700 + z * 900) * (H / 900), a: .08 + z * .22, w: .6 + z * 1.1 }; }
-function drawRain(dt, amount){
-  const x = rainCv.getContext('2d'); x.clearRect(0, 0, rainCv.width, rainCv.height); if(amount <= 0) return;
+let rainAmt = 1;
+function drawRain(dt){
+  const x = rainCv.getContext('2d'); x.clearRect(0, 0, rainCv.width, rainCv.height); if(rainAmt <= 0) return;
   x.lineCap = 'round';
   for(const d of drops){ d.y += d.v * dt; d.x -= d.v * dt * .08; if(d.y > rainCv.height + 40) Object.assign(d, newDrop(false));
-    x.strokeStyle = `rgba(210,225,255,${d.a * amount})`; x.lineWidth = d.w; x.beginPath(); x.moveTo(d.x, d.y); x.lineTo(d.x + d.l * .08, d.y - d.l); x.stroke(); }
+    x.strokeStyle = `rgba(210,225,255,${d.a * rainAmt})`; x.lineWidth = d.w; x.beginPath(); x.moveTo(d.x, d.y); x.lineTo(d.x + d.l * .08, d.y - d.l); x.stroke(); }
 }
 function drawRipples(dt){
   if(!rippleCv) return; const x = rippleCv.getContext('2d'), W = rippleCv.width, H = rippleCv.height;
@@ -115,56 +148,104 @@ function panel(msg, askCid){
 }
 function hotspot(id){
   initAudio();
-  if(id === 'deck'){ if(deckHasRecord()){ goDeck(); } else openCrate(DEMO || !SP.connected, 'crateL', 'Primero elige un disco de la batea'); return; }
-  if(!SP.connected && !DEMO) return openCrate(true, id);
-  openCrate(DEMO, id);
+  if(id === 'deck'){ if(deckHasRecord()) walkToDeck(); else openCrate(DEMO || !SP.connected, 'crateL', 'Primero elige un disco de la batea'); return; }
+  openCrate(DEMO || !SP.connected, id);
 }
 
-/* ---------- transiciones ---------- */
-const flash = document.createElement('div'); flash.id = 'flash';
+/* ---------- transiciones caminando ---------- */
+function unmuteOnGesture(){ initAudio(); if(SND.muted){ SND.muted = false; $('#snd').classList.remove('off'); $('#snd').setAttribute('aria-label', 'Silenciar'); } }
 async function enter(){
-  if(state !== 'street') return; state = 'busy'; initAudio(); sfx('bell'); $('#hint').classList.remove('on');
-  const v = street.v, c = street.cam, z0 = c.z, fx0 = c.fx ?? v.focus[0], fy0 = c.fy ?? v.focus[1];
-  await tween(1500, k => { c.z = lerp(z0, 3.6, k); c.fx = lerp(fx0, v.door[0], Math.min(1, k * 1.6)); c.fy = lerp(fy0, v.door[1], Math.min(1, k * 1.6)); c.blur = Math.max(0, k - .55) * 14; c.bright = 1 + Math.max(0, k - .5) * .9; flash.style.opacity = Math.max(0, k - .7) * 2.2; }, ease.in);
-  rainVol(.06);
-  showScene('inside'); const ic = inside.cam; ic.z = 1.28; ic.blur = 8; ic.bright = 1.5; ic.fx = null; ic.fy = null;
-  await tween(1700, k => { ic.z = lerp(1.28, 1, k); ic.blur = 8 * (1 - k); ic.bright = lerp(1.5, 1, k); flash.style.opacity = .6 * (1 - k); }, ease.out);
+  if(state !== 'street') return; state = 'busy'; unmuteOnGesture(); rainVol(.45, false); $('#hint').classList.remove('on');
+  const v = street.v, c = street.cam, [dx, dy, dw, dh] = v.door, door = [dx + dw / 2, dy + dh * .52];
+  /* la tienda queda debajo, visible por el hueco de la puerta */
+  const ic = inside.cam; Object.assign(ic, { z: 1, fx: null, fy: null, blur: 0, bright: .55 }); $('#inside').classList.add('on', 'under'); inside.apply();
+  const holeZ = () => dh * street.s0() * c.z * 1.18 / (inside.v.h * inside.s0());
+  const z0 = c.z, fx0 = c.fx ?? v.focus[0], fy0 = c.fy ?? v.focus[1], zDoor = Math.max(z0 * 1.4, street.zFor(dw, dh, .74));
+  /* 1. caminar por la vereda hasta la puerta */
+  await walk(2600, 5, 'stepOut', k => { c.z = approach(z0, zDoor, k); c.fx = lerp(fx0, door[0], k); c.fy = lerp(fy0, door[1], k); });
+  /* 2. tomar la manilla y abrir */
+  sfx('handle'); await wait(260); sfx('bell'); sfx('creak');
+  const zi0 = holeZ(); ic.z = zi0;
+  await tween(1700, k => { setDoor(k); ic.bright = lerp(.55, .95, k); c.z = zDoor * (1 + k * .04); ic.z = Math.max(zi0, holeZ()); }, ease.io);
+  rainVol(.25, true);
+  /* 3. cruzar el umbral: el marco pasa a los lados y adentro se abre la vista */
+  const zIn = street.zCover(dw, dh), zS = c.z;
+  const zi1 = ic.z;
+  await walk(1900, 3, 'stepIn', k => { c.z = approach(zS, zIn, k); ic.z = Math.max(approach(zi1, INZ, k), holeZ()); ic.bright = lerp(.95, 1, k); rainAmt = 1 - k; leaf.style.opacity = Math.max(0, 1 - k * 2.6); }, ease.lin);
+  leaf.style.opacity = '';
+  /* 4. adentro */
+  showScene('inside'); setDoor(0); c.z = 1; c.fx = null; c.fy = null; rainAmt = 1; rainVol(.08, true);
+  const ze = ic.z; await tween(700, k => { ic.z = lerp(ze, INZ, k); }, ease.out);
   state = 'inside'; hotLayer.classList.add('on'); panel();
 }
 async function leave(){
   if(state !== 'inside') return; state = 'busy'; $('#panel').classList.remove('on'); hotLayer.classList.remove('on');
-  const ic = inside.cam; await tween(900, k => { ic.z = lerp(1, 1.15, k); ic.bright = lerp(1, .2, k); }, ease.in);
-  showScene('street'); rainVol(.45); const c = street.cam; c.z = 2.2; c.fx = street.v.door[0]; c.fy = street.v.door[1]; c.blur = 0; c.bright = .4; flash.style.opacity = 0;
-  await tween(1800, k => { c.z = lerp(2.2, 1, k); c.bright = lerp(.4, 1, k); c.fx = lerp(street.v.door[0], street.v.focus[0], k); c.fy = lerp(street.v.door[1], street.v.focus[1], k); }, ease.out);
-  c.fx = null; c.fy = null; state = 'street'; $('#hint').classList.add('on');
+  const v = street.v, c = street.cam, [dx, dy, dw, dh] = v.door, door = [dx + dw / 2, dy + dh * .52], ic = inside.cam;
+  const zIn = street.zCover(dw, dh), zDoor = street.zFor(dw, dh, .74);
+  /* retroceder hacia la puerta: el marco aparece desde los bordes */
+  $('#inside').classList.add('under'); setDoor(1); c.fx = door[0]; c.fy = door[1]; c.z = zIn; c.bright = 1; $('#street').classList.add('on'); street.apply(); rainCv.style.display = ''; rainAmt = 0; rainVol(.45, false); active = 'street';
+  const holeZ = () => dh * street.s0() * c.z * 1.18 / (inside.v.h * inside.s0()), zEnd = street.zFor(dw, dh, .74) * dh * street.s0() * 1.18 / (inside.v.h * inside.s0());
+  await walk(1900, 3, 'stepIn', k => { c.z = approach(zIn, zDoor, k); ic.z = Math.max(approach(INZ, zEnd, k), holeZ()); ic.bright = lerp(1, .7, k); rainAmt = k; leaf.style.opacity = Math.max(0, k * 2.6 - 1.6); }, ease.lin);
+  leaf.style.opacity = '';
+  sfx('creak'); sfx('bell');
+  await tween(1100, k => { setDoor(1 - k); ic.bright = lerp(.7, .55, k); }, ease.io); sfx('thud');
+  $('#inside').classList.remove('on', 'under'); setDoor(0);
+  await walk(2400, 4, 'stepOut', k => { c.z = approach(zDoor, 1, k); c.fx = lerp(door[0], v.focus[0], k); c.fy = lerp(door[1], v.focus[1], k); });
+  c.fx = null; c.fy = null; c.z = 1; showScene('street'); state = 'street'; $('#hint').classList.add('on');
 }
+/* caminar hasta una batea y agacharse a mirar */
 async function openCrate(demo, id, note){
-  if(state === 'busy') return; const from = state; state = 'busy'; DEMO = demo; $('#panel').classList.remove('on'); hotLayer.classList.remove('on');
-  if(from === 'inside'){ const h = inside.v.hot.find(x => x.id === id) || inside.v.hot[0], ic = inside.cam;
-    await tween(800, k => { ic.z = lerp(1, 2.2, k); ic.fx = lerp(inside.v.focus[0], h.x, k); ic.fy = lerp(inside.v.focus[1], h.y, k); ic.blur = k * 6; }, ease.in); }
-  sfx('pull'); showScene(null); rainVol(0); showCrate(note); state = 'crate';
-  inside.cam.z = 1; inside.cam.fx = null; inside.cam.fy = null; inside.cam.blur = 0;
+  if(state === 'busy') return; const from = state; state = 'busy'; DEMO = demo; $('#panel').classList.remove('on'); hotLayer.classList.remove('on'); initAudio();
+  const cr = $('#crate');
+  if(from === 'inside'){ const h = inside.v.hot.find(x => x.id === id) || inside.v.hot[0], ic = inside.cam, z0 = ic.z, fx0 = ic.fx ?? inside.v.focus[0], fy0 = ic.fy ?? inside.v.focus[1];
+    await walk(1600, 3, 'stepIn', k => { ic.z = approach(z0, 2.1, k); ic.fx = lerp(fx0, h.x, k); ic.fy = lerp(fy0, h.y, k); });
+    showCrate(note); cr.style.transition = 'none'; cr.style.opacity = 0; cr.style.transform = 'translateY(-14%) scale(1.12)';
+    await tween(750, k => { ic.fy = h.y + k * 140; ic.z = 2.1 + k * .5; ic.blur = k * 10; ic.bright = 1 - k * .5; cr.style.opacity = Math.max(0, k * 1.6 - .5); cr.style.transform = `translateY(${-14 * (1 - k)}%) scale(${1 + .12 * (1 - k)})`; }, ease.io);
+    cr.style.transition = ''; cr.style.opacity = ''; cr.style.transform = '';
+  } else showCrate(note);
+  sfx('pull'); showScene(null); rainVol(0); state = 'crate';
+  Object.assign(inside.cam, { z: INZ, fx: null, fy: null, blur: 0, bright: 1 });
 }
-function backInside(){ hideCrate(); closeDeck(); showScene('inside'); rainVol(.06); state = 'inside'; hotLayer.classList.add('on'); panel(); }
-function goDeck(){ hideCrate(); showScene(null); showDeck(); state = 'deck'; }
+/* levantarse y volver a la tienda */
+async function backInside(fromEl){
+  state = 'busy'; const ic = inside.cam, h = inside.v.hot[0]; Object.assign(ic, { z: 2.3, fx: h.x, fy: h.y + 120, blur: 8, bright: .5 });
+  showScene('inside'); inside.apply(); hideCrate(); if(fromEl !== 'crate') closeDeck(); rainVol(.08, true);
+  await tween(500, k => { ic.blur = 8 * (1 - k); ic.bright = lerp(.5, 1, k); ic.fy = h.y + 120 * (1 - k); }, ease.out);
+  await walk(1500, 3, 'stepIn', k => { ic.z = approach(2.3, INZ, k); ic.fx = lerp(h.x, inside.v.focus[0], k); ic.fy = lerp(h.y, inside.v.focus[1], k); });
+  ic.fx = null; ic.fy = null; state = 'inside'; hotLayer.classList.add('on'); panel();
+}
+/* girarse con el disco hacia el tocadiscos */
+async function turnTo(fromEl, toEl, dir){
+  toEl.style.transition = 'none'; toEl.style.transform = `translateX(${dir * 40}%)`; toEl.style.filter = 'blur(8px)';
+  await tween(650, k => { const e = ease.io(k); fromEl.style.transform = `translateX(${-dir * 40 * e}%)`; fromEl.style.filter = `blur(${8 * e}px)`; toEl.style.transform = `translateX(${dir * 40 * (1 - e)}%)`; toEl.style.filter = `blur(${8 * (1 - e)}px)`; }, ease.lin);
+  for(const el of [fromEl, toEl]){ el.style.transform = ''; el.style.filter = ''; el.style.transition = ''; }
+}
+async function walkToDeck(){
+  if(state === 'busy') return; state = 'busy'; $('#panel').classList.remove('on'); hotLayer.classList.remove('on');
+  const h = inside.v.hot.find(x => x.id === 'deck'), ic = inside.cam, z0 = ic.z;
+  await walk(1700, 3, 'stepIn', k => { ic.z = approach(z0, 2.6, k); ic.fx = lerp(inside.v.focus[0], h.x, k); ic.fy = lerp(inside.v.focus[1], h.y, k); ic.blur = Math.max(0, k - .7) * 20; });
+  showScene(null); showDeck(); state = 'deck'; Object.assign(ic, { z: INZ, fx: null, fy: null, blur: 0 });
+}
 
 /* ---------- escenas visibles ---------- */
 let active = null;
-function showScene(name){ active = name; $('#street').classList.toggle('on', name === 'street'); $('#inside').classList.toggle('on', name === 'inside'); rainCv.style.display = name === 'street' ? '' : 'none'; if(name !== 'inside') hotLayer.classList.remove('on'); }
+function showScene(name){ active = name; $('#street').classList.toggle('on', name === 'street'); $('#inside').classList.toggle('on', name === 'inside'); $('#inside').classList.remove('under'); rainCv.style.display = name === 'street' ? '' : 'none'; if(name !== 'inside') hotLayer.classList.remove('on'); }
 
 /* ---------- bucle ---------- */
 let last = performance.now(), tBase = 0, flick = 1, nextGlitch = 4;
 function loop(now){
   requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; tBase += dt;
   for(let i = tweens.length - 1; i >= 0; i--){ const w = tweens[i], k = Math.min(1, (now - w.t0) / w.dur); w.fn(w.e(k)); if(k >= 1){ tweens.splice(i, 1); w.res(); } }
-  if(active === 'street'){
+  const sOn = $('#street').classList.contains('on'), iOn = $('#inside').classList.contains('on');
+  if(sOn){
     if(state === 'street' && !reduced){ const k = (Math.sin(tBase * .09) + 1) / 2; street.cam.z = 1 + k * .035; }
-    street.apply();
+    street.apply(); applyBob($('#street'));
     if(tBase > nextGlitch){ flick = Math.random() < .5 ? .3 : .65; nextGlitch = tBase + 4 + Math.random() * 8; setTimeout(() => flick = 1, 50 + Math.random() * 90); }
     setNeon(neonOn * flick * (.96 + Math.sin(tBase * 110) * .04));
     lampEls.forEach((e, i) => e.style.opacity = .75 + Math.sin(tBase * (2.1 + i) + i) * .05 + (Math.random() < .01 ? -.15 : 0));
-    drawRain(dt, 1); drawRipples(dt);
-  } else if(active === 'inside'){ if(state === 'inside' && !reduced){ inside.cam.z = 1 + (Math.sin(tBase * .12) + 1) * .02; } inside.apply(); placeHot(); }
+    drawRain(dt); drawRipples(dt);
+  }
+  if(iOn){ if(state === 'inside' && !reduced){ inside.cam.z = INZ + (Math.sin(tBase * .12) + 1) * .015; } inside.apply(); applyBob($('#inside')); if(active === 'inside') placeHot(); }
 }
 
 /* ---------- arranque ---------- */
@@ -174,15 +255,16 @@ export async function start(){
   try{ await Promise.race([Promise.all(['100px Yellowtail', '30px "Abril Fatface"', '16px "DM Sans"'].map(f => document.fonts.load(f))), wait(2500)]); }catch(e){}
   street = new Scene($('#street'), STREET, buildStreet); inside = new Scene($('#inside'), INSIDE, buildInside);
   street.build(); inside.build();
-  document.body.append(rainCv, hotLayer, flash); rainCv.id = 'rain'; sizeRain();
-  /* precargar fotos */
+  document.body.append(rainCv, hotLayer); rainCv.id = 'rain'; sizeRain();
   const pre = ['img/fachada-h.jpg', 'img/fachada-v.jpg', 'img/interior-h.jpg', 'img/interior-v.jpg', 'img/tocadiscos.jpg', 'img/batea.webp', 'img/disco.webp', 'img/brillo.webp', 'img/brazo.webp'];
   const first = [street.v.src, inside.v.src]; let done = 0;
   await Promise.all(first.map(s => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { done++; lbar.style.setProperty('--p', done / first.length * 100 + '%'); r(); }; i.src = s; })));
   pre.forEach(s => { const i = new Image(); i.src = s; });
-  initCrate({ demo: () => DEMO, demoAlbums, sfx, onBack: backInside, onConnect: () => { hideCrate(); backInside(); panel('', !SP.cid); }, onPick: rec => { hideCrate(); showScene(null); state = 'deck'; openDeck(rec, { demo: DEMO, tracks: DEMO ? demoTracks(rec) : null }); } });
-  initDeck({ sfx, audio: initAudio, onBack: () => { closeDeck(); showCrate(); state = 'crate'; }, onStore: () => { closeDeck(); backInside(); }, playing: (v, local) => { crackle(v && local); if(DEMO) demoMusic(v); } });
-  addEventListener('resize', () => { if(street.build()) {} if(inside.build()) {} sizeRain(); });
+  initCrate({ demo: () => DEMO, demoAlbums, sfx, onBack: () => backInside('crate'), onConnect: () => { backInside('crate').then(() => panel('', !SP.cid)); },
+    onPick: async rec => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'); sfx('stepIn'); openDeck(rec, { demo: DEMO, tracks: DEMO ? demoTracks(rec) : null }); await turnTo(cr, dk, 1); hideCrate(); showScene(null); state = 'deck'; } });
+  initDeck({ sfx, audio: initAudio, onBack: async () => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'); showCrate(); await turnTo(dk, cr, -1); closeDeck(); state = 'crate'; },
+    onStore: () => { if(state === 'busy') return; closeDeck(); backInside('deck'); }, playing: (v, local) => { crackle(v && local); if(DEMO) demoMusic(v); } });
+  addEventListener('resize', () => { street.build(); inside.build(); sizeRain(); });
   /* gestos */
   let sy = null, sx = 0;
   $('#street').addEventListener('pointerdown', e => { sy = e.clientY; sx = e.clientX; });
@@ -192,11 +274,12 @@ export async function start(){
     else if(state === 'inside'){
       if(['Escape', 'Backspace', 'GoBack', 'BrowserBack'].includes(k) && !(document.activeElement && document.activeElement.tagName === 'INPUT')){ e.preventDefault(); leave(); }
       else if(k === 'ArrowLeft' || k === 'ArrowRight'){ const list = [...hotLayer.querySelectorAll('button'), ...$('#panel').querySelectorAll('button')]; const i = list.indexOf(document.activeElement); const n = list[(i + (k === 'ArrowRight' ? 1 : list.length - 1) + list.length) % list.length]; if(n){ e.preventDefault(); n.focus(); } } } });
-  $('#snd').addEventListener('click', e => { e.stopPropagation(); initAudio(); SND.muted = !SND.muted; $('#snd').classList.toggle('off', SND.muted); $('#snd').setAttribute('aria-label', SND.muted ? 'Activar sonido' : 'Silenciar'); rainVol(active === 'street' ? .45 : .06); });
+  $('#snd').addEventListener('click', e => { e.stopPropagation(); initAudio(); SND.muted = !SND.muted; $('#snd').classList.toggle('off', SND.muted); $('#snd').setAttribute('aria-label', SND.muted ? 'Activar sonido' : 'Silenciar'); rainVol(active === 'street' ? .45 : .08); });
   if(isTV) $('#hintTxt').textContent = 'Pulsa OK en el control para entrar';
+  window.__tocata = { enter, leave, openCrate, get state(){ return state; }, version: VERSION };
   requestAnimationFrame(loop);
   $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 1200);
-  if(auth){ showScene('inside'); state = 'inside'; hotLayer.classList.add('on');
+  if(auth){ Object.assign(inside.cam, { z: INZ }); showScene('inside'); state = 'inside'; hotLayer.classList.add('on');
     if(auth === 'ok' && SP.connected) setTimeout(() => openCrate(false, 'crateL'), 600); else panel('Spotify no autorizó la conexión. Revisa que la Redirect URI de tu app sea exactamente la dirección indicada.');
     return; }
   /* intro: fundido desde negro y el neón se enciende */
@@ -205,6 +288,4 @@ export async function start(){
   await wait(1500);
   for(const v of [1, 0, 1, 0, 0, 1, .3, 1, 0, 1]){ neonOn = v; if(v) sfx('click'); await wait(v ? 60 + Math.random() * 110 : 50 + Math.random() * 80); }
   neonOn = 1; await wait(900); state = 'street'; $('#hint').classList.add('on');
-  window.__tocata = { enter, leave, openCrate, get state(){ return state; }, version: VERSION };
 }
-window.__tocata = { get state(){ return state; }, version: VERSION, openCrate: (...a) => openCrate(...a), enter: () => enter() };

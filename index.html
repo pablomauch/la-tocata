@@ -37,6 +37,13 @@ button{font-family:inherit}
 .scene.on{opacity:1;pointer-events:auto}
 .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .world>img{display:block;user-select:none;-webkit-user-drag:none}
+#street{z-index:1;background:transparent}#inside{z-index:0}#inside.under{transition:none}
+.scene{transform-origin:50% 50%}
+.dl{pointer-events:none}
+.leaf{background-repeat:no-repeat;transform-origin:100% 50%;box-shadow:0 0 0 1px #0006}
+.leaf i{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,var(--s,0)),rgba(0,0,0,calc(var(--s,0)*.35)))}
+.leaf::after{content:"";position:absolute;top:0;bottom:0;left:-6px;width:6px;background:linear-gradient(90deg,#071510,#163a2c);opacity:calc(var(--s,0)*1.2)}
+.doorlight{background:radial-gradient(60% 70% at 50% 0%,#ffc27a99,#ff9a3a33 45%,#0000 75%);mix-blend-mode:screen;opacity:0;filter:blur(6px)}
 .world>*{position:absolute}.world>img{position:static}
 .neon{filter:drop-shadow(0 0 2px #ff7aa6) drop-shadow(0 0 8px #ff2f72) drop-shadow(0 0 22px #ff2f72cc);opacity:.12}
 .spill{background:radial-gradient(50% 45% at 50% 50%,#ff2f7255,#ff2f7222 45%,#0000 70%);mix-blend-mode:screen;opacity:0;pointer-events:none}
@@ -64,7 +71,7 @@ button{font-family:inherit}
 body:has(#crate.on) #snd,body:has(#deck.on) #snd{display:none}
 </style>
 <div class="hud" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg><p id="hintTxt">Desliza hacia arriba o toca la puerta para entrar</p></div>
-<div class="hud" id="ver">La Tocata v0.3.0</div>
+<div class="hud" id="ver">La Tocata v0.4.0</div>
 <button id="snd" class="off" aria-label="Activar sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
 
 <style>

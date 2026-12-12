@@ -5,7 +5,7 @@ import { demoAlbums, demoTracks } from './demo.js';
 import { initCrate, showCrate, hideCrate } from './crate.js';
 import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -14,8 +14,8 @@ const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 
 /* ---------- coordenadas dentro de cada foto ---------- */
 const STREET = {
-  h: { src: 'img/fachada-h.jpg', w: 1535, h: 1024, focus: [767, 470], board: [300, 128, 1020, 128], door: [690, 368, 225, 444], lamps: [[175, 140, 260], [205, 335, 120]], ground: 840, refl: [810, 900, 520, 150] },
-  v: { src: 'img/fachada-v.jpg', w: 940, h: 1672, focus: [470, 980], board: [180, 664, 625, 96], door: [420, 840, 138, 260], lamps: [[105, 650, 200], [55, 800, 90]], ground: 1125, refl: [492, 1190, 380, 260] }
+  h: { src: 'img/fachada-h.jpg', w: 1535, h: 1024, focus: [767, 470], board: [300, 128, 1020, 128], door: [655, 364, 265, 471], glass: [43, 36, 183, 300], leaf: 'img/puerta-h.webp', lamps: [[175, 140, 260], [205, 335, 120]], ground: 840, refl: [810, 900, 520, 150] },
+  v: { src: 'img/fachada-v.jpg', w: 940, h: 1672, focus: [470, 980], board: [180, 664, 625, 96], door: [409, 831, 155, 290], glass: [27, 17, 105, 188], leaf: 'img/puerta-v.webp', lamps: [[105, 650, 200], [55, 800, 90]], ground: 1125, refl: [492, 1190, 380, 260] }
 };
 const INSIDE = {
   h: { src: 'img/interior-h.jpg', w: 1536, h: 1024, focus: [768, 560], hot: [{ id: 'crateL', x: 345, y: 600, label: 'Batea' }, { id: 'deck', x: 860, y: 450, label: 'Tocadiscos' }, { id: 'crateR', x: 1180, y: 610, label: 'Batea' }] },
@@ -33,7 +33,7 @@ class Scene {
   s0(){ return Math.max(innerWidth / this.v.w, innerHeight / this.v.h); }
   apply(){ const vw = innerWidth, vh = innerHeight, v = this.v, c = this.cam;
     const s = this.s0() * c.z, fx = c.fx ?? v.focus[0], fy = c.fy ?? v.focus[1];
-    let tx = vw / 2 - fx * s, ty = vh / 2 - fy * s; if(v.w * s >= vw) tx = Math.min(0, Math.max(vw - v.w * s, tx)); if(v.h * s >= vh) ty = Math.min(0, Math.max(vh - v.h * s, ty));
+    let tx = (c.cx ?? vw / 2) - fx * s, ty = (c.cy ?? vh / 2) - fy * s; if(v.w * s >= vw) tx = Math.min(0, Math.max(vw - v.w * s, tx)); if(v.h * s >= vh) ty = Math.min(0, Math.max(vh - v.h * s, ty));
     this.s = s; this.tx = tx; this.ty = ty; const T = `translate3d(${tx}px,${ty}px,0) scale(${s})`;
     this.world.style.transform = T; if(this.extra) this.extra.style.transform = T;
     const f = c.blur > .05 || c.bright !== 1 ? `blur(${c.blur}px) brightness(${c.bright})` : ''; this.world.style.filter = f; if(this.extra) this.extra.style.filter = f; }
@@ -54,6 +54,7 @@ const approach = (z0, z1, k) => 1 / lerp(1 / z0, 1 / z1, k);
 
 /* ---------- caminar: balanceo de cabeza y pasos ---------- */
 const bob = { x: 0, y: 0, r: 0, k: 0 };
+let inLight = .82;
 async function walk(ms, steps, surface, fn, e = ease.sm){
   let last = 0;
   await tween(ms, k => { fn(e(k)); const ph = k * steps, si = Math.floor(ph + .5);
@@ -85,7 +86,9 @@ function buildStreet(sc, v){
   /* capa de la puerta: fuera del recorte para poder girar hacia adentro */
   sc.el.insertAdjacentHTML('beforeend', `<div class="world dl" style="width:${v.w}px;height:${v.h}px">
     <div class="doorlight" style="left:${dx - dw * .9}px;top:${dy + dh * .97}px;width:${dw * 2.8}px;height:${dh * .9}px"></div>
-    <div class="leaf" style="left:${dx}px;top:${dy}px;width:${dw}px;height:${dh}px;background-image:url(${v.src});background-size:${v.w}px ${v.h}px;background-position:${-dx}px ${-dy}px;--p:${dw * 4.5}px"><i></i></div></div>`);
+    <div class="leaf" style="left:${dx}px;top:${dy}px;width:${dw}px;height:${dh}px;--p:${dw * 4.5}px"><img src="${v.leaf}" alt="" draggable="false"><b class="glass" style="left:${v.glass[0]}px;top:${v.glass[1]}px;width:${v.glass[2]}px;height:${v.glass[3]}px"></b><i></i></div></div>`);
+  /* el vano de la puerta queda abierto: detrás se ve la tienda de verdad */
+  W.style.clipPath = `path(evenodd,"M0 0H${v.w}V${v.h}H0Z M${dx + 3} ${dy + 3}H${dx + dw - 3}V${dy + dh - 2}H${dx + 3}Z")`;
   sc.extra = sc.el.querySelector('.dl'); leaf = sc.extra.querySelector('.leaf'); doorLight = sc.extra.querySelector('.doorlight');
   neonCanvas = W.querySelector('.neon'); drawNeon(neonCanvas, bw, nh);
   neonEls = [neonCanvas, W.querySelector('.spill'), W.querySelector('.refl')]; lampEls = [...W.querySelectorAll('.lamp')];
@@ -94,8 +97,7 @@ function buildStreet(sc, v){
 }
 /* abrir la puerta: hueco en la foto + hoja girando hacia adentro sobre la bisagra derecha */
 function setDoor(k){
-  if(!leaf) return; const v = street.v, [dx, dy, dw, dh] = v.door;
-  street.world.style.clipPath = k > 0 ? `path(evenodd,"M0 0H${v.w}V${v.h}H0Z M${dx + 1} ${dy}H${dx + dw - 1}V${dy + dh}H${dx + 1}Z")` : '';
+  if(!leaf) return;
   leaf.style.transform = `perspective(var(--p)) rotateY(${-k * 98}deg)`; leaf.style.setProperty('--s', Math.min(.8, k * 1.1));
   doorLight.style.opacity = k;
 }
@@ -158,24 +160,21 @@ async function enter(){
   if(state !== 'street') return; state = 'busy'; unmuteOnGesture(); rainVol(.45, false); $('#hint').classList.remove('on');
   const v = street.v, c = street.cam, [dx, dy, dw, dh] = v.door, door = [dx + dw / 2, dy + dh * .52];
   /* la tienda queda debajo, visible por el hueco de la puerta */
-  const ic = inside.cam; Object.assign(ic, { z: 1, fx: null, fy: null, blur: 0, bright: .55 }); $('#inside').classList.add('on', 'under'); inside.apply();
-  const holeZ = () => dh * street.s0() * c.z * 1.18 / (inside.v.h * inside.s0());
+  const ic = inside.cam; ic.blur = 0;
   const z0 = c.z, fx0 = c.fx ?? v.focus[0], fy0 = c.fy ?? v.focus[1], zDoor = Math.max(z0 * 1.4, street.zFor(dw, dh, .74));
   /* 1. caminar por la vereda hasta la puerta */
   await walk(2600, 5, 'stepOut', k => { c.z = approach(z0, zDoor, k); c.fx = lerp(fx0, door[0], k); c.fy = lerp(fy0, door[1], k); });
   /* 2. tomar la manilla y abrir */
   sfx('handle'); await wait(260); sfx('bell'); sfx('creak');
-  const zi0 = holeZ(); ic.z = zi0;
-  await tween(1700, k => { setDoor(k); ic.bright = lerp(.55, .95, k); c.z = zDoor * (1 + k * .04); ic.z = Math.max(zi0, holeZ()); }, ease.io);
+  await tween(1700, k => { setDoor(k); inLight = lerp(.82, .95, k); c.z = zDoor * (1 + k * .04); }, ease.io);
   rainVol(.25, true);
   /* 3. cruzar el umbral: el marco pasa a los lados y adentro se abre la vista */
   const zIn = street.zCover(dw, dh), zS = c.z;
-  const zi1 = ic.z;
-  await walk(1900, 3, 'stepIn', k => { c.z = approach(zS, zIn, k); ic.z = Math.max(approach(zi1, INZ, k), holeZ()); ic.bright = lerp(.95, 1, k); rainAmt = 1 - k; leaf.style.opacity = Math.max(0, 1 - k * 2.6); }, ease.lin);
+  await walk(1900, 3, 'stepIn', k => { c.z = approach(zS, zIn, k); inLight = lerp(.95, 1, k); rainAmt = 1 - k; leaf.style.opacity = Math.max(0, 1 - k * 2.6); }, ease.lin);
   leaf.style.opacity = '';
   /* 4. adentro */
-  showScene('inside'); setDoor(0); c.z = 1; c.fx = null; c.fy = null; rainAmt = 1; rainVol(.08, true);
-  const ze = ic.z; await tween(700, k => { ic.z = lerp(ze, INZ, k); }, ease.out);
+  state = 'crossing'; const ze = ic.z, cx0 = ic.cx, cy0 = ic.cy; showScene('inside'); ic.bright = 1; inLight = .82; setDoor(0); c.z = 1; c.fx = null; c.fy = null; rainAmt = 1; rainVol(.08, true);
+  await tween(800, k => { ic.z = lerp(ze, INZ, k); ic.cx = lerp(cx0, innerWidth / 2, k); ic.cy = lerp(cy0, innerHeight / 2, k); }, ease.out); ic.cx = null; ic.cy = null;
   state = 'inside'; hotLayer.classList.add('on'); panel();
 }
 async function leave(){
@@ -183,13 +182,11 @@ async function leave(){
   const v = street.v, c = street.cam, [dx, dy, dw, dh] = v.door, door = [dx + dw / 2, dy + dh * .52], ic = inside.cam;
   const zIn = street.zCover(dw, dh), zDoor = street.zFor(dw, dh, .74);
   /* retroceder hacia la puerta: el marco aparece desde los bordes */
-  $('#inside').classList.add('under'); setDoor(1); c.fx = door[0]; c.fy = door[1]; c.z = zIn; c.bright = 1; $('#street').classList.add('on'); street.apply(); rainCv.style.display = ''; rainAmt = 0; rainVol(.45, false); active = 'street';
-  const holeZ = () => dh * street.s0() * c.z * 1.18 / (inside.v.h * inside.s0()), zEnd = street.zFor(dw, dh, .74) * dh * street.s0() * 1.18 / (inside.v.h * inside.s0());
-  await walk(1900, 3, 'stepIn', k => { c.z = approach(zIn, zDoor, k); ic.z = Math.max(approach(INZ, zEnd, k), holeZ()); ic.bright = lerp(1, .7, k); rainAmt = k; leaf.style.opacity = Math.max(0, k * 2.6 - 1.6); }, ease.lin);
+  setDoor(1); c.fx = door[0]; c.fy = door[1]; c.z = zIn; c.bright = 1; state = 'busy'; inLight = 1; showScene('street'); street.apply(); syncInside(); rainAmt = 0; rainVol(.45, false);
+  await walk(1900, 3, 'stepIn', k => { c.z = approach(zIn, zDoor, k); inLight = lerp(1, .85, k); rainAmt = k; leaf.style.opacity = Math.max(0, k * 2.6 - 1.6); }, ease.lin);
   leaf.style.opacity = '';
   sfx('creak'); sfx('bell');
-  await tween(1100, k => { setDoor(1 - k); ic.bright = lerp(.7, .55, k); }, ease.io); sfx('thud');
-  $('#inside').classList.remove('on', 'under'); setDoor(0);
+  await tween(1100, k => { setDoor(1 - k); inLight = lerp(.85, .82, k); }, ease.io); sfx('thud');
   await walk(2400, 4, 'stepOut', k => { c.z = approach(zDoor, 1, k); c.fx = lerp(door[0], v.focus[0], k); c.fy = lerp(door[1], v.focus[1], k); });
   c.fx = null; c.fy = null; c.z = 1; showScene('street'); state = 'street'; $('#hint').classList.add('on');
 }
@@ -227,9 +224,15 @@ async function walkToDeck(){
   showScene(null); showDeck(); state = 'deck'; Object.assign(ic, { z: INZ, fx: null, fy: null, blur: 0 });
 }
 
+/* la tienda vista por la puerta: se mueve con la puerta pero crece más lento (paralaje) */
+function syncInside(){
+  const v = street.v, [dx, dy, dw, dh] = v.door, ic = inside.cam, f = r => dh * street.s * r / (inside.v.h * inside.s0());
+  ic.z = Math.max(f(1.08), f(1.7) * street.cam.z ** -.28); const [x, y] = street.scr(dx + dw / 2, dy + dh * .45);
+  ic.cx = x; ic.cy = y; ic.fx = null; ic.fy = null;
+}
 /* ---------- escenas visibles ---------- */
 let active = null;
-function showScene(name){ active = name; $('#street').classList.toggle('on', name === 'street'); $('#inside').classList.toggle('on', name === 'inside'); $('#inside').classList.remove('under'); rainCv.style.display = name === 'street' ? '' : 'none'; if(name !== 'inside') hotLayer.classList.remove('on'); }
+function showScene(name){ active = name; $('#street').classList.toggle('on', name === 'street'); $('#inside').classList.toggle('on', name === 'inside' || name === 'street'); $('#inside').classList.toggle('under', name === 'street'); if(name !== 'street'){ inside.cam.cx = null; inside.cam.cy = null; } rainCv.style.display = name === 'street' ? '' : 'none'; if(name !== 'inside') hotLayer.classList.remove('on'); }
 
 /* ---------- bucle ---------- */
 let last = performance.now(), tBase = 0, flick = 1, nextGlitch = 4;
@@ -239,13 +242,13 @@ function loop(now){
   const sOn = $('#street').classList.contains('on'), iOn = $('#inside').classList.contains('on');
   if(sOn){
     if(state === 'street' && !reduced){ const k = (Math.sin(tBase * .09) + 1) / 2; street.cam.z = 1 + k * .035; }
-    street.apply(); applyBob($('#street'));
+    street.apply(); applyBob($('#street')); if(state !== 'inside' && state !== 'crossing'){ syncInside(); inside.cam.bright = street.cam.bright * inLight; }
     if(tBase > nextGlitch){ flick = Math.random() < .5 ? .3 : .65; nextGlitch = tBase + 4 + Math.random() * 8; setTimeout(() => flick = 1, 50 + Math.random() * 90); }
     setNeon(neonOn * flick * (.96 + Math.sin(tBase * 110) * .04));
     lampEls.forEach((e, i) => e.style.opacity = .75 + Math.sin(tBase * (2.1 + i) + i) * .05 + (Math.random() < .01 ? -.15 : 0));
     drawRain(dt); drawRipples(dt);
   }
-  if(iOn){ if(state === 'inside' && !reduced){ inside.cam.z = INZ + (Math.sin(tBase * .12) + 1) * .015; } inside.apply(); applyBob($('#inside')); if(active === 'inside') placeHot(); }
+  if(iOn){ if(sOn) applyBob($('#inside')); if(state === 'inside' && !reduced){ inside.cam.z = INZ + (Math.sin(tBase * .12) + 1) * .015; } inside.apply(); applyBob($('#inside')); if(active === 'inside') placeHot(); }
 }
 
 /* ---------- arranque ---------- */

@@ -2,24 +2,26 @@
 import { SP, LS } from './spotify.js';
 
 /* coordenadas en la foto de la batea (941×1672) */
-const BW = 941, BH = 1672, REG = [0, 640, 760, 1400];        // zona que debe verse completa
-const REC = { x: 18, w: 528, base: 1236, hide: 120 };           // disco: ancho y borde frontal del cajón
-const FRONT = 'polygon(0px 1222px,700px 1228px,748px 1240px,770px 1672px,0px 1672px)';
+const VAR = {
+  v: { src: 'img/batea-fondo.jpg', blur: 'img/batea-fondo-blur.jpg', w: 941, h: 1672, reg: [0, 640, 760, 1400], rec: { x: 18, w: 528, base: 1236, hide: 120 }, front: 'polygon(0px 1222px,700px 1228px,748px 1240px,770px 1672px,0px 1672px)' },
+  h: { src: 'img/batea-fondo-h.jpg', blur: 'img/batea-fondo-h-blur.jpg', w: 1672, h: 941, reg: [0, 0, 1672, 941], rec: { x: 96, w: 650, base: 748, hide: 290 }, front: 'polygon(0px 737px,880px 741px,916px 757px,935px 941px,0px 941px)' }
+};
+let V = VAR.v;
 
 const CSS = `
 #crate{position:fixed;inset:0;z-index:6;overflow:hidden;opacity:0;pointer-events:none;transition:opacity .5s;color:#f4ede4;background:#120a05}
 #crate.on{opacity:1;pointer-events:auto}
-#crate .bg{position:absolute;inset:-40px;background:url(img/batea-fondo-blur.jpg) center/cover no-repeat;filter:brightness(.55)}
-#crate .bw{position:absolute;left:0;top:0;width:${BW}px;height:${BH}px;transform-origin:0 0;touch-action:none}
-#crate .bw>img{display:block;width:${BW}px;height:${BH}px;user-select:none;-webkit-user-drag:none}
-#crate .fr{position:absolute;inset:0;background:url(img/batea-fondo.jpg) 0 0/${BW}px ${BH}px no-repeat;clip-path:${FRONT};-webkit-clip-path:${FRONT};z-index:50;pointer-events:none}
+#crate .bg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:brightness(.55)}
+#crate .bw{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none}
+#crate .bw>img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+#crate .fr{position:absolute;inset:0;background:0 0/100% 100% no-repeat;z-index:50;pointer-events:none}
 .cr-top{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 12px 8px;flex-wrap:wrap;background:linear-gradient(#000c,#0000)}
 .cr-tabs{display:flex;gap:6px;overflow-x:auto;max-width:100%;scrollbar-width:none}
 .cr-b{min-height:44px;padding:0 15px;border-radius:99px;border:1px solid #ffffff2b;background:#0006;color:#f4ede4;font:500 14.5px "DM Sans",sans-serif;cursor:pointer;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .cr-b[aria-selected=true]{background:#f3dca3;color:#1b0f08;border-color:#f3dca3;font-weight:700}
 .cr-b:focus-visible,#cr-pull:focus-visible{outline:2px solid #ff3d7a;outline-offset:3px}
 .cr-who{margin-left:auto;font-size:13px;color:#cbbfb2;display:flex;align-items:center;gap:6px}.cr-who button{background:none;border:0;color:#ff8fb0;font:inherit;min-height:44px;cursor:pointer}
-.rec{position:absolute;left:${REC.x}px;width:${REC.w}px;height:${REC.w}px;transform-origin:50% 100%;transition:transform .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),filter .5s,opacity .4s;will-change:transform}
+.rec{position:absolute;transform-origin:50% 100%;transition:transform .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),filter .5s,opacity .4s;will-change:transform}
 .rec .sl{position:absolute;inset:0;background:#2a2420 center/cover no-repeat;filter:brightness(.86) sepia(.18) saturate(.95);border-radius:2px;box-shadow:0 -14px 34px #000b,0 0 0 1px #0006}
 .rec .sl::after{content:"";position:absolute;inset:0;border-radius:2px;pointer-events:none;
   background:linear-gradient(#ffd9a01c,#0000 30%,#0000 62%,#000a 100%),radial-gradient(circle at 50% 50%,#0000 0 36%,#ffffff12 37.5% 40%,#0000 41.5%),linear-gradient(100deg,#ffffff1f,#0000 22%,#0000 75%,#0000003d),
@@ -44,7 +46,7 @@ let root, box, hooks, recs = [], cur = 0, tab = 'albums', cache = {}, nodes = ne
 export function initCrate(h){
   hooks = h; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   root = document.createElement('section'); root.id = 'crate'; root.setAttribute('aria-label', 'Batea de discos');
-  root.innerHTML = `<div class="bg"></div><div class="bw" id="cr-box"><img src="img/batea-fondo.jpg" alt="" draggable="false"><div class="fr"></div></div>
+  root.innerHTML = `<div class="bg"></div><div class="bw" id="cr-box"><img alt="" draggable="false"><div class="fr"></div></div>
     <div class="cr-top"><button class="cr-b" id="cr-back" aria-label="Volver a la tienda">← Tienda</button><div class="cr-tabs" role="tablist">${TABS.map(t => `<button class="cr-b" role="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div class="cr-who" id="cr-who"></div></div>
     <div class="cr-msg" id="cr-msg" hidden></div><div class="cr-note" id="cr-note"></div>
     <div class="cr-info"><div><h3 id="cr-t"></h3><p id="cr-a"></p></div><button id="cr-pull">Al tocadiscos</button><small id="cr-h"></small></div>`;
@@ -66,11 +68,14 @@ export function initCrate(h){
   addEventListener('resize', () => on && size());
 }
 function size(){
-  const vw = innerWidth, vh = innerHeight, top = vw < 600 ? 112 : 70, bottom = 118, aw = vw, ah = vh - top - bottom;
+  const vw = innerWidth, vh = innerHeight, nv = vw / vh >= 1.05 ? VAR.h : VAR.v;
+  if(nv !== V || !box.dataset.v){ V = nv; box.dataset.v = 1; Object.assign(box.style, { width: V.w + 'px', height: V.h + 'px' }); box.querySelector('img').src = V.src;
+    const fr = box.querySelector('.fr'); fr.style.backgroundImage = `url(${V.src})`; fr.style.clipPath = fr.style.webkitClipPath = V.front; root.querySelector('.bg').style.backgroundImage = `url(${V.blur})`; nodes.forEach((n, i) => place(n, i, i - cur)); }
+  const BW = V.w, BH = V.h, REG = V.reg, top = vw < 600 ? 112 : 70, bottom = 118, aw = vw, ah = vh - top - bottom;
   const rw = REG[2] - REG[0], rh = REG[3] - REG[1]; let s = Math.min(aw / rw, ah / rh);
-  if(vw / vh < 1) s = Math.max(s, vh / BH, vw / BW);
-  let tx = aw / 2 - (REG[0] + rw / 2) * s, ty = top + ah / 2 - (REG[1] + rh / 2) * s;
-  if(BW * s >= vw) tx = Math.min(0, Math.max(vw - BW * s, tx));
+  s = Math.max(s, vh / BH, vw / BW);
+  let tx = aw / 2 - (REG[0] + rw / 2) * s, ty = (V === VAR.h ? vh / 2 : top + ah / 2) - (REG[1] + rh / 2) * s;
+  if(BW * s >= vw) tx = Math.min(0, Math.max(vw - BW * s, tx)); if(BH * s >= vh) ty = Math.min(0, Math.max(vh - BH * s, ty));
   box.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
 }
 export function showCrate(note){
@@ -115,7 +120,8 @@ function render(fresh){
 }
 /* posición de cada disco dentro de la batea de la foto */
 function place(n, i, d){
-  const [jx] = jit[i % 64] || [0], top = REC.base - REC.w + REC.hide;
+  const REC = V.rec, [jx] = jit[i % 64] || [0], top = REC.base - REC.w + REC.hide;
+  n.style.left = REC.x + 'px'; n.style.width = n.style.height = REC.w + 'px';
   if(d < 0){ n.style.top = top + 'px'; n.style.transform = 'perspective(1600px) rotateX(-38deg) translateY(18%)'; n.style.zIndex = 40; n.style.filter = 'brightness(.5)'; n.style.opacity = 0; return; }
   if(d === 0){ n.style.top = (top - 40) + 'px'; n.style.transform = 'perspective(1600px) rotateX(14deg)'; n.style.zIndex = 30; n.style.filter = 'none'; n.style.opacity = 1; return; }
   n.style.top = (top - 40 - d * 26) + 'px'; n.style.transform = `perspective(1600px) rotateX(${14 + d * 3}deg) translateX(${jx * .4}px) scale(${1 - d * .015})`;

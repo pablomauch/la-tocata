@@ -97,6 +97,7 @@ body:has(#crate.on) #snd,body:has(#deck.on) #snd{display:none}
 #panel code{display:block;margin:-4px 0 10px;padding:7px 9px;border-radius:8px;background:#ffffff12;color:var(--gold);font-size:13px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 #panel input{width:100%;min-height:46px;margin-bottom:10px;border-radius:10px;border:1px solid #ffffff33;background:#0007;color:var(--ink);padding:0 12px;font:16px "DM Sans",sans-serif;user-select:text;-webkit-user-select:text}
 #panel .err{color:#ff9db5}
+#panel .sub{margin:0 0 6px;font:600 16px "DM Sans",sans-serif;color:var(--gold)}
 #panel .dbg{margin:6px 0 0;font-size:11.5px;color:#8f857b;overflow-wrap:anywhere}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .btn{min-height:46px;padding:0 18px;border-radius:99px;border:1px solid #ffffff2e;background:transparent;color:var(--ink);font:500 15px "DM Sans",sans-serif;cursor:pointer}
@@ -106,7 +107,7 @@ body:has(#crate.on) #snd,body:has(#deck.on) #snd{display:none}
 <div id="panel" role="dialog" aria-label="La Tocata"></div>
 
 <script type="module">
-import { start } from './js/app.js?v=0.7.8';
+import { start } from './js/app.js?v=0.7.9';
 start().catch(e => { const l = document.querySelector('#load'); if(l) l.insertAdjacentHTML('beforeend', '<p style="color:#cbbfb2;max-width:300px">No pude abrir la disquería: ' + String(e.message).replace(/</g,'&lt;') + '</p>'); console.error(e); });
 </script>
 </body>

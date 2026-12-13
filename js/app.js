@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP, SDK } from './spotify.js?v=0.7.8';
-import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.8';
-import { demoAlbums, demoTracks } from './demo.js?v=0.7.8';
-import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.8';
-import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.8';
+import { SP, SDK } from './spotify.js?v=0.7.9';
+import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.9';
+import { demoAlbums, demoTracks } from './demo.js?v=0.7.9';
+import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.9';
+import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.9';
 
-export const VERSION = '0.7.8';
+export const VERSION = '0.7.9';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -135,12 +135,12 @@ let DEMO = false;
 function panel(msg, askCid){
   const p = $('#panel'); let h = '';
   if(msg) h += `<p class="err">${escH(msg)}</p>`;
-  if(SP.connected){ h += `<p>Conectado a Spotify${SP.me ? ' como <b>' + escH(SP.me) + '</b>' : ''}. Toca una batea para hojear tus discos.</p>
-    <div class="row"><button class="btn pri" id="p-crate">Hojear la batea</button><button class="btn" id="p-out">Salir a la calle</button></div>`; }
+  if(SP.connected && !askCid){ h += `<p>Conectado a Spotify${SP.me ? ' como <b>' + escH(SP.me) + '</b>' : ''}. Toca una batea para hojear tus discos.</p>
+    <div class="row"><button class="btn pri" id="p-crate">Hojear la batea</button><button class="btn" id="p-cid">Configurar Spotify</button><button class="btn" id="p-out">Salir a la calle</button></div>`; }
   else if(SP.ownCid && !askCid){ h += `<p>Conecta tu Spotify Premium para encontrar tus discos en las bateas.</p>
-    <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div><button class="lnk" id="p-cid">Usar otra app de Spotify</button>
+    <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-cid">Configurar Spotify</button><button class="btn" id="p-out">Salir</button></div>
     <p class="dbg">App de Spotify …${escH(SP.cid.slice(-6))} · Redirect URI: ${escH(SP.redirect())}</p>`; }
-  else { h += `<p>Pega el Client ID de tu app de Spotify (developer.spotify.com). En esa app debe estar agregada esta Redirect URI:</p><code>${escH(SP.redirect())}</code>
+  else { h += `<h3 class="sub">Configurar Spotify</h3><p>Pega el Client ID de tu app de Spotify (developer.spotify.com). En esa app debe estar agregada esta Redirect URI:</p><code>${escH(SP.redirect())}</code>
     <input id="p-cidv" placeholder="Client ID" autocomplete="off" spellcheck="false" value="${escH(SP.ownCid)}">
     <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div>`; }
   p.innerHTML = `<h2>La Tocata</h2>${h}`; p.classList.add('on');

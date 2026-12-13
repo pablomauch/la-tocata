@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.7.7';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.7.8';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;

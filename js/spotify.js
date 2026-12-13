@@ -12,6 +12,8 @@ const img = (a, i = 0) => (a && a.length ? (a[i] || a[0]).url : '');
 
 export const SP = {
   get cid(){ return LS.get('cid', '') || rebobinaCid(); },
+  /* Client ID escrito en ESTE equipo para La Tocata (sin tomarlo prestado de Rebobina) */
+  get ownCid(){ return LS.get('cid', ''); },
   setCid(v){ LS.set('cid', (v || '').trim()); },
   get tok(){ return LS.get('tok', null); },
   get connected(){ return !!this.tok; },
@@ -38,7 +40,7 @@ export const SP = {
       const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ client_id: this.cid, grant_type: 'authorization_code', code: q.get('code'), redirect_uri: this.redirect(), code_verifier: LS.get('ver', '') }) });
       const j = await r.json(); if(!r.ok) throw new Error(j.error_description || j.error);
-      LS.set('tok', { a: j.access_token, r: j.refresh_token, exp: Date.now() + j.expires_in * 1000 }); LS.del('ver');
+      LS.set('tok', { a: j.access_token, r: j.refresh_token, exp: Date.now() + j.expires_in * 1000 }); LS.del('ver'); if(!this.ownCid) this.setCid(this.cid);
       try{ const me = await this.api('/me'); LS.set('me', me.display_name || me.id); LS.set('premium', me.product === 'premium'); }catch(e){}
       return 'ok';
     }catch(e){ console.warn(e); return 'error'; }

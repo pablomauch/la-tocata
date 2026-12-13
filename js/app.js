@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP, SDK } from './spotify.js?v=0.7.7';
-import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.7';
-import { demoAlbums, demoTracks } from './demo.js?v=0.7.7';
-import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.7';
-import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.7';
+import { SP, SDK } from './spotify.js?v=0.7.8';
+import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.8';
+import { demoAlbums, demoTracks } from './demo.js?v=0.7.8';
+import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.8';
+import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.8';
 
-export const VERSION = '0.7.7';
+export const VERSION = '0.7.8';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -137,16 +137,16 @@ function panel(msg, askCid){
   if(msg) h += `<p class="err">${escH(msg)}</p>`;
   if(SP.connected){ h += `<p>Conectado a Spotify${SP.me ? ' como <b>' + escH(SP.me) + '</b>' : ''}. Toca una batea para hojear tus discos.</p>
     <div class="row"><button class="btn pri" id="p-crate">Hojear la batea</button><button class="btn" id="p-out">Salir a la calle</button></div>`; }
-  else if(SP.cid && !askCid){ h += `<p>Conecta tu Spotify Premium para encontrar tus discos en las bateas.</p>
+  else if(SP.ownCid && !askCid){ h += `<p>Conecta tu Spotify Premium para encontrar tus discos en las bateas.</p>
     <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div><button class="lnk" id="p-cid">Usar otra app de Spotify</button>
     <p class="dbg">App de Spotify …${escH(SP.cid.slice(-6))} · Redirect URI: ${escH(SP.redirect())}</p>`; }
-  else { h += `<p>Para conectar Spotify, crea una app gratis en developer.spotify.com (Web API y Web Playback SDK), agrega esta Redirect URI y pega aquí el Client ID:</p><code>${escH(SP.redirect())}</code>
-    <input id="p-cidv" placeholder="Client ID" autocomplete="off" spellcheck="false" value="${escH(SP.cid)}">
+  else { h += `<p>Pega el Client ID de tu app de Spotify (developer.spotify.com). En esa app debe estar agregada esta Redirect URI:</p><code>${escH(SP.redirect())}</code>
+    <input id="p-cidv" placeholder="Client ID" autocomplete="off" spellcheck="false" value="${escH(SP.ownCid)}">
     <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div>`; }
   p.innerHTML = `<h2>La Tocata</h2>${h}`; p.classList.add('on');
   const on = (id, f) => { const e = p.querySelector(id); if(e) e.onclick = f; };
   on('#p-crate', () => openCrate(false, 'crateL')); on('#p-demo', () => openCrate(true, 'crateL')); on('#p-out', leave); on('#p-cid', () => panel('', true));
-  on('#p-go', async () => { const v = p.querySelector('#p-cidv'); if(v) SP.setCid(v.value); if(!SP.cid) return panel('Pega el Client ID de tu app de Spotify.', true); try{ await SP.login(); }catch(e){ panel(e.message, true); } });
+  on('#p-go', async () => { const v = p.querySelector('#p-cidv'); if(v) SP.setCid(v.value); if(!SP.ownCid) return panel('Pega el Client ID de tu app de Spotify.', true); try{ await SP.login(); }catch(e){ panel(e.message, true); } });
   const f = p.querySelector('.btn.pri'); f && f.focus({ preventScroll: true });
 }
 function hotspot(id){
@@ -300,7 +300,7 @@ export async function start(){
   initDeck({ sfx, audio: initAudio, onBack: async () => { if(state === 'busy') return; state = 'busy'; const cr = $('#crate'), dk = $('#deck'); showCrate(); await turnTo(dk, cr, -1); closeDeck(); state = 'crate'; },
     onStore: () => { if(state === 'busy') return; closeDeck(); backInside('deck'); }, playing: (v, local) => { crackle(v && local); if(DEMO) demoMusic(v); } });
   initClips();
-  if(SP.connected) SDK.load();   /* el reproductor del navegador queda listo antes de llegar al tocadiscos */
+  if(SP.connected && !SP.ownCid) SP.setCid(SP.cid); if(SP.connected) SDK.load();   /* el reproductor del navegador queda listo antes de llegar al tocadiscos */
   addEventListener('resize', () => { street.build(); inside.build(); sizeRain(); setClipSrc(); });
   /* gestos */
   let sy = null, sx = 0;

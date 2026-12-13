@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.5';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.6';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -151,13 +151,16 @@ function input(){
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', () => { down = null; arm.drag = false; });
 }
 async function cueTo(r){ if(!st.tracks.length || arm.busy) return; arm.busy = true; arm.liftT = 1; await wait(240); arm.target = angFor(r); await wait(650); arm.busy = false; dropAtRadius(r); }
+/* poner la aguja al inicio exacto de un tema: parte en 0:00 (en discos largos medio pixel del surco son varios segundos) */
+async function cueTrack(i){ if(!st.tracks.length || arm.busy) return; arm.busy = true; arm.liftT = 1; await wait(240); arm.target = angFor(radiusFor(i, 0) - .5); await wait(650); arm.busy = false;
+  arm.liftT = 0; await wait(300); hooks.sfx('drop'); await wait(120); startTrack(i, 0); }
 async function dropAtRadius(r){ const { i, f } = locate(r); arm.target = angFor(r); arm.liftT = 0; await wait(300); hooks.sfx('drop'); await wait(120); startTrack(i, Math.round(st.tracks[i].ms * f)); }
 async function toRest(){ arm.liftT = 1; await wait(200); arm.target = A_REST; if(st.playing) await pausePlayback(); }
 async function step(n){ if(!st.tracks.length) return; const i = Math.max(0, Math.min(st.tracks.length - 1, st.idx + n));
-  if(!st.playing && arm.a < .02){ st.idx = i; drawList(); ui(true); return; } cueTo(radiusFor(i, 0) - .5); }
+  if(!st.playing && arm.a < .02){ st.idx = i; drawList(); ui(true); return; } cueTrack(i); }
 async function toggle(){ if(!st.tracks.length) return;
   if(st.playing) return pausePlayback();
-  if(arm.a < .02 || st.other) return cueTo(radiusFor(st.idx, 0) - .5);
+  if(arm.a < .02 || st.other) return cueTrack(st.idx);
   if(arm.lift > .5 && !arm.busy) return dropAtRadius(radAt(arm.a));
   if(st.demo){ setPlaying(true); st.baseAt = performance.now(); return; }
   try{ await playOn(st.dev, {}); setPlaying(true); st.baseAt = performance.now(); }catch(e){ if(IS_IOS && (e.status >= 500 || e.status === 404)){ wakeSpotify(st.idx, st.pos); return; } handleErr(e); } }
@@ -266,7 +269,7 @@ let tT; function toast(t, ms){ const e = $d("#dk-toast"); e.textContent = t; e.c
 
 /* ---------- lista de temas (reverso de la funda) ---------- */
 function drawList(){ $d('#dk-list').innerHTML = st.tracks.map((t, i) => `<button class="trk" data-i="${i}" aria-current="${i === st.idx}"><small>${String(t.n).padStart(2, '0')}</small><span>${esc(t.name)}</span><em>${fmt(t.ms)}</em></button>`).join('');
-  $d('#dk-list').querySelectorAll('.trk').forEach(b => b.onclick = () => { act(); cueTo(radiusFor(+b.dataset.i, 0) - .5); }); }
+  $d('#dk-list').querySelectorAll('.trk').forEach(b => b.onclick = () => { act(); cueTrack(+b.dataset.i); }); }
 function ui(force){ const t = st.tracks[st.idx]; if(!t) return; const p = Math.min(cur(), t.ms), key = st.idx + ':' + Math.floor(p / 1000) + st.other;
   if(!force && key === uiKey) return; uiKey = key;
   $d('#dk-tt').textContent = st.other ? 'Sonando otra cosa en Spotify' : t.name; $d('#dk-ar').textContent = (t.artist || st.rec.artist) + ' · ' + st.rec.name;

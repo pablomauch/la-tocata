@@ -1,5 +1,5 @@
 /* La Tocata · la batea: hojear discos dentro de un cajón de madera real */
-import { SP, LS } from './spotify.js?v=0.8.5';
+import { SP, LS } from './spotify.js?v=0.8.6';
 
 /* coordenadas en la foto de la batea (941×1672) */
 const VAR = {   /* último cuadro de los clips de la batea */
@@ -39,7 +39,8 @@ const CSS = `
 .cr-note.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.rec{transition:none}}
 `;
-const TABS = [['albums', 'Mis álbumes'], ['playlists', 'Mis playlists'], ['recent', 'Escuchados']];
+/* solo álbumes: La Tocata es para escuchar discos completos */
+const TABS = [['albums', 'Mis álbumes'], ['recent', 'Escuchados']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let root, box, hooks, recs = [], cur = 0, tab = 'albums', cache = {}, nodes = new Map(), on = false, loading = false, jit = [];
 

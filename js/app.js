@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP, SDK } from './spotify.js?v=0.7.6';
-import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.6';
-import { demoAlbums, demoTracks } from './demo.js?v=0.7.6';
-import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.6';
-import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.6';
+import { SP, SDK } from './spotify.js?v=0.7.7';
+import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.7.7';
+import { demoAlbums, demoTracks } from './demo.js?v=0.7.7';
+import { initCrate, showCrate, hideCrate } from './crate.js?v=0.7.7';
+import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.7.7';
 
-export const VERSION = '0.7.6';
+export const VERSION = '0.7.7';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -138,7 +138,8 @@ function panel(msg, askCid){
   if(SP.connected){ h += `<p>Conectado a Spotify${SP.me ? ' como <b>' + escH(SP.me) + '</b>' : ''}. Toca una batea para hojear tus discos.</p>
     <div class="row"><button class="btn pri" id="p-crate">Hojear la batea</button><button class="btn" id="p-out">Salir a la calle</button></div>`; }
   else if(SP.cid && !askCid){ h += `<p>Conecta tu Spotify Premium para encontrar tus discos en las bateas.</p>
-    <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div><button class="lnk" id="p-cid">Usar otra app de Spotify</button>`; }
+    <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div><button class="lnk" id="p-cid">Usar otra app de Spotify</button>
+    <p class="dbg">App de Spotify …${escH(SP.cid.slice(-6))} · Redirect URI: ${escH(SP.redirect())}</p>`; }
   else { h += `<p>Para conectar Spotify, crea una app gratis en developer.spotify.com (Web API y Web Playback SDK), agrega esta Redirect URI y pega aquí el Client ID:</p><code>${escH(SP.redirect())}</code>
     <input id="p-cidv" placeholder="Client ID" autocomplete="off" spellcheck="false" value="${escH(SP.cid)}">
     <div class="row"><button class="btn pri" id="p-go">Conectar Spotify</button><button class="btn" id="p-demo">Probar sin Spotify</button><button class="btn" id="p-out">Salir</button></div>`; }
@@ -159,8 +160,9 @@ function unmuteOnGesture(){ initAudio(); if(SND.muted){ SND.muted = false; $('#s
 /* ---------- clips de video entre escenas (generados con Kling) ---------- */
 const CLIPS = { entrada: 'entrada', batea: 'batea', tocadiscos: 'tocadiscos' }, vids = {};
 const orient = () => innerWidth / innerHeight >= 1.05 ? 'h' : 'v';
-function initClips(){ for(const n in CLIPS){ const v = document.createElement('video'); v.className = 'clip'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'auto'; v.setAttribute('aria-hidden', 'true'); v.dataset.n = n; document.body.appendChild(v); vids[n] = v; } setClipSrc(); }
-function setClipSrc(){ const o = orient(); for(const n in vids){ const src = `img/clip-${n}-${o}.mp4`; if(!vids[n].src.endsWith(src)){ vids[n].src = src; vids[n].load(); } } }
+function initClips(){ for(const n in CLIPS){ const v = document.createElement('video'); v.className = 'clip'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = n === 'entrada' ? 'auto' : 'none'; v.setAttribute('aria-hidden', 'true'); v.dataset.n = n; document.body.appendChild(v); vids[n] = v; } setClipSrc(); }
+function setClipSrc(){ const o = orient(); for(const n in vids){ const src = `img/clip-${n}-${o}.mp4`; if(!vids[n].src.endsWith(src)){ vids[n].src = src; if(vids[n].preload === 'auto') vids[n].load(); } } }
+function preloadClip(n){ const v = vids[n]; if(v && v.preload !== 'auto'){ v.preload = 'auto'; v.load(); } }
 /* reproduce un clip sobre la escena actual; antes de desvanecerlo, `under` deja lista la escena siguiente */
 async function playClip(n, under){
   const v = vids[n]; if(!v || v.error) return false;
@@ -175,7 +177,7 @@ async function enter(){
   if(state !== 'street') return; state = 'busy'; unmuteOnGesture(); $('#hint').classList.remove('on'); rainVol(.12, false);
   const ok = await playClip('entrada', () => { showScene('inside'); Object.assign(inside.cam, { z: INZ, fx: null, fy: null, cx: null, cy: null, blur: 0, bright: 1 }); inLight = .82; rainVol(.08, true); });
   if(!ok){ state = 'street'; return enterWalk(); }
-  state = 'inside'; hotLayer.classList.add('on'); panel();
+  state = 'inside'; hotLayer.classList.add('on'); panel(); preloadClip('batea');
 }
 async function enterWalk(){
   if(state !== 'street') return; state = 'busy'; unmuteOnGesture(); rainVol(.45, false); $('#hint').classList.remove('on');
@@ -215,7 +217,7 @@ async function leave(){
 async function openCrate(demo, id, note){
   if(state === 'busy') return; const from = state; state = 'busy'; DEMO = demo; $('#panel').classList.remove('on'); hotLayer.classList.remove('on'); initAudio();
   const cr = $('#crate');
-  if(from === 'inside' && await playClip('batea', () => { showScene(null); rainVol(0); showCrate(note, { lean: true }); })){ state = 'crate'; return; }
+  if(from === 'inside' && await playClip('batea', () => { showScene(null); rainVol(0); showCrate(note, { lean: true }); preloadClip('tocadiscos'); })){ state = 'crate'; return; }
   if(from === 'inside'){ const h = inside.v.hot.find(x => x.id === id) || inside.v.hot[0], ic = inside.cam, z0 = ic.z, fx0 = ic.fx ?? inside.v.focus[0], fy0 = ic.fy ?? inside.v.focus[1];
     await walk(1600, 3, 'stepIn', k => { ic.z = approach(z0, 2.1, k); ic.fx = lerp(fx0, h.x, k); ic.fy = lerp(fy0, h.y, k); });
     showCrate(note); cr.style.transition = 'none'; cr.style.opacity = 0; cr.style.transform = 'translateY(-14%) scale(1.12)';

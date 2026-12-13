@@ -1,5 +1,5 @@
 /* La Tocata · la batea: hojear discos dentro de un cajón de madera real */
-import { SP, LS } from './spotify.js?v=0.7.6';
+import { SP, LS } from './spotify.js?v=0.7.7';
 
 /* coordenadas en la foto de la batea (941×1672) */
 const VAR = {   /* último cuadro de los clips de la batea */

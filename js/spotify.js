@@ -16,7 +16,8 @@ export const SP = {
   get tok(){ return LS.get('tok', null); },
   get connected(){ return !!this.tok; },
   get me(){ return LS.get('me', ''); },
-  redirect(){ return location.origin + location.pathname; },
+  /* siempre la misma dirección, aunque se abra con index.html, sin barra final o con parámetros */
+  redirect(){ let p = location.pathname.replace(/index\.html$/i, ''); if(!p.endsWith('/')) p += '/'; return location.origin + p.toLowerCase(); },
   b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
 
   async login(){

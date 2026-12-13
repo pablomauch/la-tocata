@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.7.5';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.7.6';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -149,7 +149,7 @@ async function toggle(){ if(!st.tracks.length) return;
   if(arm.a < .02 || st.other) return cueTo(radiusFor(st.idx, 0) - .5);
   if(arm.lift > .5 && !arm.busy) return dropAtRadius(radAt(arm.a));
   if(st.demo){ setPlaying(true); st.baseAt = performance.now(); return; }
-  try{ await SP.resume(st.dev); setPlaying(true); st.baseAt = performance.now(); }catch(e){ handleErr(e); } }
+  try{ await playOn(st.dev, {}); setPlaying(true); st.baseAt = performance.now(); }catch(e){ if(IS_IOS && (e.status >= 500 || e.status === 404)){ wakeSpotify(st.idx, st.pos); return; } handleErr(e); } }
 
 /* ---------- reproducción ---------- */
 function setPlaying(v){ st.playing = v; $d('#dk-play').innerHTML = v ? IC.pause : IC.play; $d('#dk-play').setAttribute('aria-label', v ? 'Pausar' : 'Tocar'); ledEl.classList.toggle('on', v);
@@ -158,9 +158,9 @@ async function startTrack(i, ms){
   st.idx = i; st.pos = ms; st.baseAt = performance.now(); st.other = false; drawList();
   if(st.demo){ setPlaying(true); return; }
   try{ const dev = await device(); if(dev === undefined){ arm.liftT = 1; return; }
-    await SP.play({ context_uri: st.rec.uri, offset: { uri: st.tracks[i].uri }, position_ms: ms }, dev);
+    await playOn(dev, { context_uri: st.rec.uri, offset: { uri: st.tracks[i].uri }, position_ms: ms });
     setPlaying(true); st.baseAt = performance.now(); lastPoll = performance.now() + 1500; devLabel();
-  }catch(e){ handleErr(e); }
+  }catch(e){ if(IS_IOS && (e.status >= 500 || e.status === 404)){ arm.liftT = 1; wakeSpotify(i, ms); return; } handleErr(e); }
 }
 async function pausePlayback(){ st.pos = cur(); setPlaying(false); if(!st.demo) await SP.pause(st.dev); }
 const cur = () => st.playing ? st.pos + (performance.now() - st.baseAt) : st.pos;
@@ -175,6 +175,16 @@ async function poll(){ if(st.demo || !SP.connected) return;
     if(i >= 0){ if(i !== st.idx){ st.idx = i; drawList(); } st.pos = s.progress_ms; st.baseAt = performance.now(); st.other = false; if(s.device && s.device.id) st.dev = s.device.id; if(s.is_playing !== st.playing) setPlaying(s.is_playing); }
     else if(s.is_playing){ st.other = true; if(st.playing) setPlaying(false); }
   }catch(e){} }
+/* tocar en un equipo: si está dormido se "despierta" transfiriéndole la reproducción y se reintenta ante errores 5xx */
+async function playOn(dev, body){
+  let list = []; try{ list = await SP.devices(); }catch(e){}
+  const d = list.find(x => x.id === dev);
+  if(d && !d.is_active && dev !== SDK.id){ try{ await SP.transfer(dev, false); }catch(e){} await wait(700); }
+  for(let k = 0; ; k++){
+    try{ return await SP.play(body, dev); }
+    catch(e){ if(!(e.status >= 500 || e.status === 404) || k >= 2) throw e; if(k === 0){ try{ await SP.transfer(dev, false); }catch(_){} } await wait(900 + k * 600); }
+  }
+}
 /* iPhone/iPad: la música va por la app de Spotify. Si el teléfono no aparece como equipo, se abre Spotify
    y, al volver, el tema elegido parte solo en este teléfono. */
 let pending = null;

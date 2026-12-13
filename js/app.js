@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP, SDK } from './spotify.js?v=0.8.4';
-import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.8.4';
-import { demoAlbums, demoTracks } from './demo.js?v=0.8.4';
-import { initCrate, showCrate, hideCrate } from './crate.js?v=0.8.4';
-import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.8.4';
+import { SP, SDK } from './spotify.js?v=0.8.5';
+import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.8.5';
+import { demoAlbums, demoTracks } from './demo.js?v=0.8.5';
+import { initCrate, showCrate, hideCrate } from './crate.js?v=0.8.5';
+import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.8.5';
 
-export const VERSION = '0.8.4';
+export const VERSION = '0.8.5';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);
@@ -161,16 +161,18 @@ function unmuteOnGesture(){ initAudio(); if(SND.muted){ SND.muted = false; $('#s
 const CLIPS = { entrada: 'entrada', batea: 'batea', tocadiscos: 'tocadiscos' }, vids = {};
 const orient = () => innerWidth / innerHeight >= 1.05 ? 'h' : 'v';
 function initClips(){ for(const n in CLIPS){ const v = document.createElement('video'); v.className = 'clip'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = n === 'entrada' ? 'auto' : 'none'; v.setAttribute('aria-hidden', 'true'); v.dataset.n = n; document.body.appendChild(v); vids[n] = v; } setClipSrc(); }
-function setClipSrc(){ const o = orient(); for(const n in vids){ const src = `img/clip-${n}-${o}.mp4`; if(!vids[n].src.endsWith(src)){ vids[n].src = src; if(vids[n].preload === 'auto') vids[n].load(); } } }
+function setClipSrc(){ const o = orient(); for(const n in vids){ const src = `img/clip-${n}-${o}${isTV && o === 'h' ? '-tv' : ''}.mp4`; if(!vids[n].src.endsWith(src)){ vids[n].src = src; if(vids[n].preload === 'auto') vids[n].load(); } } }
 function preloadClip(n){ const v = vids[n]; if(v && v.preload !== 'auto'){ v.preload = 'auto'; v.load(); } }
 /* reproduce un clip sobre la escena actual; antes de desvanecerlo, `under` deja lista la escena siguiente */
 async function playClip(n, under){
   const v = vids[n]; if(!v || v.error) return false;
   v.currentTime = 0; v.muted = SND.muted; v.volume = 1;
+  /* esperar a que haya suficiente video cargado para no partir a tirones (máx. 4 s) */
+  if(v.readyState < 4){ if(v.preload !== 'auto'){ v.preload = 'auto'; v.load(); } await new Promise(r => { const t = setTimeout(r, 4000); v.addEventListener('canplaythrough', () => { clearTimeout(t); r(); }, { once: true }); }); }
   try{ await v.play(); }catch(e){ return false; }
-  await tween(380, k => { v.style.opacity = k; }, ease.out);
+  await tween(380, k => { v.style.opacity = k; }, ease.out); clipFull = true;
   await new Promise(r => { const t = setTimeout(r, (v.duration || 8) * 1000 + 1500); v.onended = () => { clearTimeout(t); r(); }; });
-  under && under();
+  under && under(); clipFull = false;
   await tween(550, k => { v.style.opacity = 1 - k; }, ease.io); v.pause(); return true;
 }
 async function enter(){
@@ -259,10 +261,11 @@ let active = null;
 function showScene(name){ active = name; document.body.classList.toggle('st', name === 'street'); $('#street').classList.toggle('on', name === 'street'); $('#inside').classList.toggle('on', name === 'inside' || name === 'street'); $('#inside').classList.toggle('under', name === 'street'); if(name !== 'street'){ inside.cam.cx = null; inside.cam.cy = null; } rainCv.style.display = name === 'street' ? '' : 'none'; if(name !== 'inside') hotLayer.classList.remove('on'); }
 
 /* ---------- bucle ---------- */
-let last = performance.now(), tBase = 0, flick = 1, nextGlitch = 4;
+let last = performance.now(), tBase = 0, flick = 1, nextGlitch = 4, clipFull = false; /* con el clip a pantalla completa no se dibuja nada debajo (el TV se pone lento) */
 function loop(now){
   requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; tBase += dt;
   for(let i = tweens.length - 1; i >= 0; i--){ const w = tweens[i], k = Math.min(1, (now - w.t0) / w.dur); w.fn(w.e(k)); if(k >= 1){ tweens.splice(i, 1); w.res(); } }
+  if(clipFull) return;
   const sOn = $('#street').classList.contains('on'), iOn = $('#inside').classList.contains('on');
   if(sOn){
     if(state === 'street' && !reduced){ const k = (Math.sin(tBase * .09) + 1) / 2; street.cam.z = 1 + k * .035; }

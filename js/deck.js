@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.7.9';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.0';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -171,7 +171,12 @@ function handleErr(e){ console.warn(e); setPlaying(false); arm.liftT = 1;
   else toast('Spotify no respondió: ' + e.message); }
 async function poll(){ if(st.demo || !SP.connected) return;
   try{ const s = await SP.state(); if(!s || !s.item){ if(st.playing && st.dev !== SDK.id) setPlaying(false); return; }
-    const i = st.tracks.findIndex(t => t.uri === s.item.uri);
+    /* Spotify a veces toca una versión "re-enlazada" del tema (otro ID): se compara también linked_from, y si suena este mismo disco, por nombre */
+    const it = s.item, alt = it.linked_from && it.linked_from.uri, sameCtx = s.context && st.rec && s.context.uri === st.rec.uri;
+    const nm = x => (x || '').toLowerCase().trim();
+    let i = st.tracks.findIndex(t => t.uri === it.uri || (alt && t.uri === alt));
+    if(i < 0 && sameCtx) i = st.tracks.findIndex(t => nm(t.name) === nm(it.name));
+    if(i < 0 && sameCtx && it.track_number && (!it.disc_number || it.disc_number === 1) && st.tracks[it.track_number - 1]) i = it.track_number - 1;
     if(i >= 0){ if(i !== st.idx){ st.idx = i; drawList(); } st.pos = s.progress_ms; st.baseAt = performance.now(); st.other = false; if(s.device && s.device.id) st.dev = s.device.id; if(s.is_playing !== st.playing) setPlaying(s.is_playing); }
     else if(s.is_playing){ st.other = true; if(st.playing) setPlaying(false); }
   }catch(e){} }

@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.3';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.4';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -170,8 +170,9 @@ async function startTrack(i, ms){
   if(st.demo){ setPlaying(true); return; }
   try{ const dev = await device(); if(dev === undefined){ arm.liftT = 1; return; }
     /* álbum: por posición (no falla con temas re-enlazados); playlist: por el ID original del tema */
-    const t = st.tracks[i], offset = st.rec.kind === 'album' ? { position: i } : { uri: t.ctx || t.uri };
-    await playOn(dev, { context_uri: st.rec.uri, offset, position_ms: ms });
+    /* se manda la lista de temas del disco (como cuando se toca un tema suelto, que sí funciona) en vez del contexto del álbum */
+    await playOn(dev, { uris: st.tracks.slice(0, 100).map(t => t.uri), offset: { position: Math.min(i, 99) }, position_ms: ms });
+    st.startedAt = performance.now();
     setPlaying(true); st.baseAt = performance.now(); lastPoll = performance.now() + 1500; devLabel();
   }catch(e){ if(IS_IOS && (e.status >= 500 || e.status === 404)){ arm.liftT = 1; wakeSpotify(i, ms); return; } handleErr(e); }
 }
@@ -190,6 +191,7 @@ async function poll(){ if(st.demo || !SP.connected) return;
     let i = st.tracks.findIndex(t => t.uri === it.uri || t.ctx === it.uri || (alt && (t.uri === alt || t.ctx === alt)));
     if(i < 0 && sameCtx) i = st.tracks.findIndex(t => nm(t.name) === nm(it.name));
     if(i < 0 && sameCtx && it.track_number && (!it.disc_number || it.disc_number === 1) && st.tracks[it.track_number - 1]) i = it.track_number - 1;
+    if(!s.is_playing && st.playing && st.startedAt && performance.now() - st.startedAt < 12000){ st.startedAt = 0; toast('Spotify recibió el disco pero quedó en pausa en ' + ((s.device && s.device.name) || 'ese equipo') + (i < 0 ? ' (con «' + it.name + '»)' : '') + '.', 6000); if(i < 0) setPlaying(false); }
     if(i >= 0){ if(i !== st.idx){ st.idx = i; drawList(); } st.pos = s.progress_ms; st.baseAt = performance.now(); st.other = false; if(s.device && s.device.id) st.dev = s.device.id; if(s.is_playing !== st.playing) setPlaying(s.is_playing); }
     else if(s.is_playing){
       const last = st.idx === st.tracks.length - 1, nearEnd = st.playing && last && cur() > st.tracks[st.idx].ms - 6000;
@@ -260,7 +262,7 @@ function pickDevice(manual, list){
 }
 async function devLabel(){ const n = $d('#dk-devn'); if(st.demo){ n.textContent = 'Demo'; return; } if(st.dev && st.dev === SDK.id){ n.textContent = 'Este equipo'; return; }
   try{ const l = await SP.devices(), d = l.find(x => x.id === st.dev) || l.find(x => x.is_active); n.textContent = d ? d.name : 'Elegir equipo'; }catch(e){ n.textContent = 'Elegir equipo'; } }
-let tT; function toast(t){ const e = $d('#dk-toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => e.classList.remove('on'), 4200); }
+let tT; function toast(t, ms){ const e = $d("#dk-toast"); e.textContent = t; e.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => e.classList.remove("on"), ms || 4200); }
 
 /* ---------- lista de temas (reverso de la funda) ---------- */
 function drawList(){ $d('#dk-list').innerHTML = st.tracks.map((t, i) => `<button class="trk" data-i="${i}" aria-current="${i === st.idx}"><small>${String(t.n).padStart(2, '0')}</small><span>${esc(t.name)}</span><em>${fmt(t.ms)}</em></button>`).join('');

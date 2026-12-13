@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.1';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.2';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -24,6 +24,7 @@ const CSS = `
 .dk-rec .lab{inset:auto;left:${50 - LAB_R / REC_IMG * 100}%;top:${50 - LAB_R / REC_IMG * 100}%;width:${LAB_R * 2 / REC_IMG * 100}%;height:${LAB_R * 2 / REC_IMG * 100}%;border-radius:50%;background:#7a1f2b center/cover no-repeat;will-change:transform}
 .dk-rec .lab::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#0000 0 70%,#0000002e 86%,#00000080 100%),radial-gradient(circle at 50% 50%,#000 0 3.2%,#0000 3.6%);box-shadow:inset 0 0 0 1px #00000059}
 .dk-rec canvas{pointer-events:none}
+#dk-wear{will-change:transform}
 .dk-rec .eje{inset:auto;left:${50 - 15 / REC_IMG * 100}%;top:${50 - 15 / REC_IMG * 100}%;width:${30 / REC_IMG * 100}%;height:${30 / REC_IMG * 100}%}
 .dk-rec.away{transform:translate(-62%,4%) rotate(-30deg) scale(1.04);opacity:0}
 .dk-arm{left:${P(ARM_BOX[0])};top:${P(ARM_BOX[1])};width:${P(ARM_BOX[2])};height:${P(ARM_BOX[3])};transform-origin:${(PIV[0] - ARM_BOX[0]) / ARM_BOX[2] * 100}% ${(PIV[1] - ARM_BOX[1]) / ARM_BOX[3] * 100}%;will-change:transform,filter;pointer-events:none}
@@ -66,7 +67,7 @@ const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.fl
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const $d = s => root.querySelector(s);
 
-let hooks, root, stage, recEl, labEl, armEl, ledEl, gapCv, on = false, raf = null;
+let hooks, root, stage, recEl, labEl, armEl, ledEl, gapCv, wearCv, on = false, raf = null;
 const st = { rec: null, tracks: [], idx: 0, pos: 0, baseAt: 0, playing: false, demo: false, dev: null, bands: [], other: false };
 const arm = { a: A_REST, target: A_REST, lift: 1, liftT: 1, drag: false, busy: false };
 let spin = 0, omega = 0, lastPoll = 0, uiKey = '';
@@ -76,7 +77,7 @@ export function initDeck(h){
   root = document.createElement('section'); root.id = 'deck'; root.setAttribute('aria-label', 'Tocadiscos');
   root.innerHTML = `<div class="wood"></div>
     <div class="dk-stage" id="dk-st"><img class="dk-base" src="img/tocadiscos.jpg" alt="" draggable="false">
-      <div class="dk-rec away" id="dk-rec"><div class="shadow"></div><img src="img/disco.webp" alt="" draggable="false"><canvas id="dk-gap" width="800" height="800"></canvas><div class="lab" id="dk-lab"></div><img src="img/brillo.webp" alt="" draggable="false"><img class="eje" src="img/eje.webp" alt="" draggable="false"></div>
+      <div class="dk-rec away" id="dk-rec"><div class="shadow"></div><img src="img/disco.webp" alt="" draggable="false"><canvas id="dk-gap" width="800" height="800"></canvas><canvas id="dk-wear" width="800" height="800"></canvas><div class="lab" id="dk-lab"></div><img src="img/brillo.webp" alt="" draggable="false"><img class="eje" src="img/eje.webp" alt="" draggable="false"></div>
       <img class="dk-arm" id="dk-arm" src="img/brazo.webp" alt="" draggable="false"><div class="dk-led" id="dk-led"></div></div>
     <div class="dk-top"><button class="dk-b" id="dk-back">← Batea</button><button class="dk-b" id="dk-store">Tienda</button><button class="dk-b" id="dk-dev" aria-label="Elegir dónde suena">${IC.spk}<span id="dk-devn">Elegir equipo</span></button></div>
     <div class="dk-ui" id="dk-ui">
@@ -87,7 +88,7 @@ export function initDeck(h){
       <div class="dk-hint">Arrastra el brazo sobre el disco o toca un tema</div></div>
     <div class="dk-toast" id="dk-toast"></div><div class="dk-modal" id="dk-devs" hidden></div>`;
   document.body.appendChild(root);
-  stage = $d('#dk-st'); recEl = $d('#dk-rec'); labEl = $d('#dk-lab'); armEl = $d('#dk-arm'); ledEl = $d('#dk-led'); gapCv = $d('#dk-gap');
+  stage = $d('#dk-st'); recEl = $d('#dk-rec'); labEl = $d('#dk-lab'); armEl = $d('#dk-arm'); ledEl = $d('#dk-led'); gapCv = $d('#dk-gap'); wearCv = $d('#dk-wear'); drawWear();
   $d('#dk-back').onclick = () => hooks.onBack(); $d('#dk-store').onclick = () => hooks.onStore();
   $d('#dk-play').onclick = () => { act(); toggle(); }; $d('#dk-prev').onclick = () => { act(); step(-1); }; $d('#dk-next').onclick = () => { act(); step(1); };
   $d('#dk-dev').onclick = () => pickDevice(true);
@@ -117,6 +118,16 @@ function layout(){
 /* ---------- surcos entre temas ---------- */
 function bandsFor(tracks){ const tot = tracks.reduce((a, t) => a + t.ms, 0) || 1, gap = 3, use = (R_OUT - R_IN) - gap * (tracks.length - 1); let r = R_OUT;
   return tracks.map(t => { const w = use * t.ms / tot, b = { r0: r, r1: r - w }; r -= w + gap; return b; }); }
+/* marcas que giran con el disco: polvo, rayitas y un brillo irregular del prensado, para que se note que gira */
+function drawWear(){ const x = wearCv.getContext('2d'), S = 800, k = S / REC_IMG, c = S / 2, r0 = R_IN * k + 6, r1 = R_OUT * k - 2;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.clearRect(0, 0, S, S); x.save(); x.beginPath(); x.arc(c, c, r1, 0, 7); x.arc(c, c, r0, 0, 7, true); x.clip('evenodd');
+  for(let i = 0; i < 26; i++){ const a = rnd() * 6.283, w = .25 + rnd() * .9, r = r0 + rnd() * (r1 - r0), lw = 3 + rnd() * 16, lit = rnd() < .55;
+    x.strokeStyle = lit ? `rgba(255,255,255,${.022 + rnd() * .035})` : `rgba(0,0,0,${.06 + rnd() * .08})`; x.lineWidth = lw; x.lineCap = "round"; x.filter = "blur(1.5px)"; x.beginPath(); x.arc(c, c, r, a, a + w); x.stroke(); x.filter = "none"; }
+  x.restore();
+  for(let i = 0; i < 4; i++){ const r = r0 + rnd() * (r1 - r0), a = rnd() * 6.283, w = .3 + rnd() * .7; x.strokeStyle = `rgba(255,255,255,${.12 + rnd() * .1})`; x.lineWidth = .7; x.beginPath(); x.arc(c, c, r, a, a + w); x.stroke(); }
+  for(let i = 0; i < 70; i++){ const r = r0 + rnd() * (r1 - r0), a = rnd() * 6.283, z = .5 + rnd() * 1.3; x.fillStyle = `rgba(255,255,255,${.25 + rnd() * .45})`; x.beginPath(); x.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, z, 0, 7); x.fill(); }
+}
 function drawGaps(){ const x = gapCv.getContext('2d'), S = 800, k = S / REC_IMG; x.clearRect(0, 0, S, S);
   for(let i = 1; i < st.bands.length; i++){ const r = (st.bands[i - 1].r1 + st.bands[i].r0) / 2 * k;
     x.strokeStyle = 'rgba(0,0,0,.85)'; x.lineWidth = 2.2; x.beginPath(); x.arc(S / 2, S / 2, r, 0, 7); x.stroke();
@@ -283,7 +294,7 @@ function loop(){
   tick();
   if(!on){ if(!st.playing){ cancelAnimationFrame(raf); raf = null; } return; }
   omega += ((st.playing ? 200 : 0) - omega) * Math.min(1, dt * (st.playing ? 3 : 1.4)); spin = (spin + omega * dt) % 360;
-  labEl.style.transform = `rotate(${spin}deg)`;
+  labEl.style.transform = wearCv.style.transform = `rotate(${spin}deg)`;
   if(st.playing && !arm.drag && !arm.busy && st.tracks.length) arm.target = angFor(radiusFor(st.idx, Math.min(.99, cur() / st.tracks[st.idx].ms)));
   arm.a += (arm.target - arm.a) * Math.min(1, dt * (arm.drag ? 14 : 4)); arm.lift += (arm.liftT - arm.lift) * Math.min(1, dt * 7);
   const k = stage.clientWidth / B, sh = 4 + arm.lift * 10;

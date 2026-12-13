@@ -1,11 +1,11 @@
 /* La Tocata · la calle, la entrada caminando y el interior de la disquería (fotos + capas animadas) */
-import { SP, SDK } from './spotify.js?v=0.8.0';
-import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.8.0';
-import { demoAlbums, demoTracks } from './demo.js?v=0.8.0';
-import { initCrate, showCrate, hideCrate } from './crate.js?v=0.8.0';
-import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.8.0';
+import { SP, SDK } from './spotify.js?v=0.8.1';
+import { initAudio, rain as rainVol, sfx, SND, crackle, demoMusic } from './audio.js?v=0.8.1';
+import { demoAlbums, demoTracks } from './demo.js?v=0.8.1';
+import { initCrate, showCrate, hideCrate } from './crate.js?v=0.8.1';
+import { initDeck, openDeck, showDeck, closeDeck, deckHasRecord } from './deck.js?v=0.8.1';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 const $ = s => document.querySelector(s);
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua);

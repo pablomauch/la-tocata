@@ -84,11 +84,11 @@ export const SP = {
   async tracks(rec){
     if(rec.kind === 'album'){
       const items = await this.pages(`/albums/${rec.id}/tracks?limit=50&market=from_token`, 50);
-      return items.map((t, i) => ({ n: i + 1, name: t.name, ms: t.duration_ms, uri: t.uri, artist: t.artists.map(x => x.name).join(', ') }));
+      return items.map((t, i) => ({ n: i + 1, name: t.name, ms: t.duration_ms, uri: t.uri, ctx: (t.linked_from && t.linked_from.uri) || t.uri, artist: t.artists.map(x => x.name).join(', ') }));
     }
     const items = await this.pages(`/playlists/${rec.id}/items?limit=50&market=from_token`, 30);
     return items.map(it => it.item || it.track).filter(t => t && t.uri && !t.is_local && t.type !== 'episode')
-      .map((t, i) => ({ n: i + 1, name: t.name, ms: t.duration_ms, uri: t.uri, artist: (t.artists || []).map(x => x.name).join(', ') }));
+      .map((t, i) => ({ n: i + 1, name: t.name, ms: t.duration_ms, uri: t.uri, ctx: (t.linked_from && t.linked_from.uri) || t.uri, artist: (t.artists || []).map(x => x.name).join(', ') }));
   },
 
   /* ---------- reproducción ---------- */

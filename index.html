@@ -107,7 +107,7 @@ body:has(#crate.on) #snd,body:has(#deck.on) #snd{display:none}
 <div id="panel" role="dialog" aria-label="La Tocata"></div>
 
 <script type="module">
-import { start } from './js/app.js?v=0.8.6';
+import { start } from './js/app.js?v=0.8.7';
 start().catch(e => { const l = document.querySelector('#load'); if(l) l.insertAdjacentHTML('beforeend', '<p style="color:#cbbfb2;max-width:300px">No pude abrir la disquería: ' + String(e.message).replace(/</g,'&lt;') + '</p>'); console.error(e); });
 </script>
 </body>

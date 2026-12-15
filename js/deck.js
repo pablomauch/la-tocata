@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.6';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.7';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -186,20 +186,23 @@ function handleErr(e){ console.warn(e); setPlaying(false); arm.liftT = 1;
   else if(e.status === 403) toast('Spotify exige una cuenta Premium para tocar música desde aquí.');
   else if(e.status === 401) toast('La sesión de Spotify venció. Vuelve a conectar desde la tienda.');
   else toast('Spotify no respondió: ' + e.message); }
+/* ¿qué tema de este disco es el que está sonando en Spotify? (-1 si no es de este disco) */
+function matchItem(s){ const it = s.item; if(!it) return -1; const alt = it.linked_from && it.linked_from.uri;
+  const nm = x => (x || '').toLowerCase().trim(), ctxOk = !s.context || (st.rec && s.context.uri === st.rec.uri);
+  let i = st.tracks.findIndex(t => t.uri === it.uri || t.ctx === it.uri || (alt && (t.uri === alt || t.ctx === alt)));
+  if(i < 0 && ctxOk) i = st.tracks.findIndex(t => nm(t.name) === nm(it.name) && Math.abs((t.ms || 0) - (it.duration_ms || 0)) < 4000);
+  return i; }
 async function poll(){ if(st.demo || !SP.connected) return;
   try{ const s = await SP.state(); if(!s || !s.item){ if(st.playing && st.dev !== SDK.id) setPlaying(false); return; }
     /* Spotify a veces toca una versión "re-enlazada" del tema (otro ID): se compara también linked_from, y si suena este mismo disco, por nombre */
-    const it = s.item, alt = it.linked_from && it.linked_from.uri, sameCtx = s.context && st.rec && s.context.uri === st.rec.uri;
-    const nm = x => (x || '').toLowerCase().trim();
-    let i = st.tracks.findIndex(t => t.uri === it.uri || t.ctx === it.uri || (alt && (t.uri === alt || t.ctx === alt)));
-    if(i < 0 && sameCtx) i = st.tracks.findIndex(t => nm(t.name) === nm(it.name));
+    const it = s.item, sameCtx = s.context && st.rec && s.context.uri === st.rec.uri; let i = matchItem(s);
     if(i < 0 && sameCtx && it.track_number && (!it.disc_number || it.disc_number === 1) && st.tracks[it.track_number - 1]) i = it.track_number - 1;
     if(!s.is_playing && st.playing && st.startedAt && performance.now() - st.startedAt < 12000){ st.startedAt = 0; toast('Spotify recibió el disco pero quedó en pausa en ' + ((s.device && s.device.name) || 'ese equipo') + (i < 0 ? ' (con «' + it.name + '»)' : '') + '.', 6000); if(i < 0) setPlaying(false); }
     if(i >= 0){ if(i !== st.idx){ st.idx = i; drawList(); } st.pos = s.progress_ms; st.baseAt = performance.now(); st.other = false; if(s.device && s.device.id) st.dev = s.device.id; if(s.is_playing !== st.playing) setPlaying(s.is_playing); }
     else if(s.is_playing){
       const last = st.idx === st.tracks.length - 1, nearEnd = st.playing && last && cur() > st.tracks[st.idx].ms - 6000;
       if(nearEnd || (st.ended && performance.now() - st.ended < 15000)){ if(st.playing) endOfRecord(); else SP.pause(s.device && s.device.id).catch(() => {}); return; }
-      st.other = true; if(st.playing) setPlaying(false); }
+      if(st.playing) toast('Spotify está tocando «' + it.name + '», que no es de este disco', 5000); st.other = true; if(st.playing) setPlaying(false); }
   }catch(e){} }
 /* tocar en un equipo: si está dormido se "despierta" transfiriéndole la reproducción y se reintenta ante errores 5xx */
 async function playOn(dev, body){
@@ -216,9 +219,12 @@ async function playOn(dev, body){
 let pending = null;
 const phoneOf = list => list.find(d => d.type === 'Smartphone' || d.type === 'Tablet');
 function wakeSpotify(i, ms){ pending = { i, ms, t: Date.now() }; toast('Abriendo Spotify… vuelve a La Tocata y el tema parte solo'); setTimeout(() => { location.href = 'spotify:'; }, 400); }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && !pending && !st.demo) lastPoll = 0; });
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState !== 'visible' || !pending || Date.now() - pending.t > 10 * 60000) return;
   const p = pending; toast('Conectando con Spotify…');
+  /* si Spotify ya está tocando este disco (a veces la orden llega aunque responda con error), se sigue desde ahí */
+  try{ const s = await SP.state(); if(s && s.is_playing && matchItem(s) >= 0){ pending = null; if(s.device && s.device.id){ st.dev = s.device.id; LS.set('dev', s.device.id); devLabel(); } lastPoll = 0; await poll(); toast('Suena en este equipo'); return; } }catch(e){}
   for(let k = 0; k < 8; k++){ let list = []; try{ list = await SP.devices(); }catch(e){}
     const d = phoneOf(list); if(d){ pending = null; st.dev = d.id; LS.set('dev', d.id); devLabel(); startTrack(p.i, p.ms); return; }
     await wait(1000); }

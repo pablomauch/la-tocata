@@ -1,5 +1,5 @@
 /* La Tocata · el tocadiscos sobre la foto real: brazo recortado que gira en su pivote y disco con la carátula */
-import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.7';
+import { SP, SDK, LS, IS_IOS } from './spotify.js?v=0.8.8';
 
 /* coordenadas en la foto del tocadiscos (1254×1254) */
 const B = 1254, SP_X = 528, SP_Y = 578, REC_R = 395, REC_IMG = REC_R * 2 * 1254 / 1227, LAB_R = 212 / 613.5 * REC_R;
@@ -88,7 +88,8 @@ export function initDeck(h){
       <div class="dk-hint">Arrastra el brazo sobre el disco o toca un tema</div></div>
     <div class="dk-toast" id="dk-toast"></div><div class="dk-modal" id="dk-devs" hidden></div>`;
   document.body.appendChild(root);
-  stage = $d('#dk-st'); recEl = $d('#dk-rec'); labEl = $d('#dk-lab'); armEl = $d('#dk-arm'); ledEl = $d('#dk-led'); gapCv = $d('#dk-gap'); wearCv = $d('#dk-wear'); drawWear();
+  stage = $d('#dk-st'); recEl = $d('#dk-rec'); labEl = $d('#dk-lab'); armEl = $d('#dk-arm'); ledEl = $d('#dk-led'); { let lp; const now = $d('.now'); now.addEventListener('pointerdown', () => { lp = setTimeout(showLog, 900); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => now.addEventListener(ev, () => clearTimeout(lp))); }
+  gapCv = $d('#dk-gap'); wearCv = $d('#dk-wear'); drawWear();
   $d('#dk-back').onclick = () => hooks.onBack(); $d('#dk-store').onclick = () => hooks.onStore();
   $d('#dk-play').onclick = () => { act(); toggle(); }; $d('#dk-prev').onclick = () => { act(); step(-1); }; $d('#dk-next').onclick = () => { act(); step(1); };
   $d('#dk-dev').onclick = () => pickDevice(true);
@@ -175,11 +176,11 @@ async function startTrack(i, ms){
     /* álbum: por posición (no falla con temas re-enlazados); playlist: por el ID original del tema */
     /* se manda la lista de temas del disco (como cuando se toca un tema suelto, que sí funciona) en vez del contexto del álbum */
     await playOn(dev, { uris: st.tracks.slice(0, 100).map(t => t.uri), offset: { position: Math.min(i, 99) }, position_ms: ms });
-    st.startedAt = performance.now();
+    st.startedAt = performance.now(); log('play: tema ' + (i + 1) + ' desde ' + Math.round(ms / 1000) + 's');
     setPlaying(true); st.baseAt = performance.now(); lastPoll = performance.now() + 1500; devLabel();
-  }catch(e){ if(IS_IOS && (e.status >= 500 || e.status === 404)){ arm.liftT = 1; wakeSpotify(i, ms); return; } handleErr(e); }
+  }catch(e){ log('play falló: ' + (e.status || '') + ' ' + e.message); if(IS_IOS && (e.status >= 500 || e.status === 404)){ arm.liftT = 1; wakeSpotify(i, ms); return; } handleErr(e); }
 }
-async function pausePlayback(){ st.pos = cur(); setPlaying(false); if(!st.demo) await SP.pause(st.dev); }
+async function pausePlayback(){ log('pausa: botón o brazo'); st.pos = cur(); setPlaying(false); if(!st.demo) await SP.pause(st.dev); }
 const cur = () => st.playing ? st.pos + (performance.now() - st.baseAt) : st.pos;
 function handleErr(e){ console.warn(e); setPlaying(false); arm.liftT = 1;
   if(e.status === 404){ toast('No encuentro un equipo con Spotify abierto. Elige dónde suena.'); pickDevice(true); }
@@ -198,10 +199,11 @@ async function poll(){ if(st.demo || !SP.connected) return;
     const it = s.item, sameCtx = s.context && st.rec && s.context.uri === st.rec.uri; let i = matchItem(s);
     if(i < 0 && sameCtx && it.track_number && (!it.disc_number || it.disc_number === 1) && st.tracks[it.track_number - 1]) i = it.track_number - 1;
     if(!s.is_playing && st.playing && st.startedAt && performance.now() - st.startedAt < 12000){ st.startedAt = 0; toast('Spotify recibió el disco pero quedó en pausa en ' + ((s.device && s.device.name) || 'ese equipo') + (i < 0 ? ' (con «' + it.name + '»)' : '') + '.', 6000); if(i < 0) setPlaying(false); }
-    if(i >= 0){ if(i !== st.idx){ st.idx = i; drawList(); } st.pos = s.progress_ms; st.baseAt = performance.now(); st.other = false; if(s.device && s.device.id) st.dev = s.device.id; if(s.is_playing !== st.playing) setPlaying(s.is_playing); }
+    log('sync: ' + (s.is_playing ? '▶ ' : '⏸ ') + it.name + ' ' + Math.round(s.progress_ms / 1000) + 's · ' + (i >= 0 ? 'tema ' + (i + 1) : 'no es del disco') + ' · ' + ((s.device && s.device.name) || '?'));
+    if(i >= 0){ st.ended = 0; if(i !== st.idx){ st.idx = i; drawList(); } st.pos = s.progress_ms; st.baseAt = performance.now(); st.other = false; if(s.device && s.device.id) st.dev = s.device.id; if(s.is_playing !== st.playing) setPlaying(s.is_playing); }
     else if(s.is_playing){
       const last = st.idx === st.tracks.length - 1, nearEnd = st.playing && last && cur() > st.tracks[st.idx].ms - 6000;
-      if(nearEnd || (st.ended && performance.now() - st.ended < 15000)){ if(st.playing) endOfRecord(); else SP.pause(s.device && s.device.id).catch(() => {}); return; }
+      if(nearEnd || (st.ended && performance.now() - st.ended < 30000)){ log('pausa: Spotify siguió con «' + it.name + '»'); if(st.playing) endOfRecord(); st.ended = 0; SP.pause(s.device && s.device.id).catch(() => {}); toast('Fin del disco'); return; }
       if(st.playing) toast('Spotify está tocando «' + it.name + '», que no es de este disco', 5000); st.other = true; if(st.playing) setPlaying(false); }
   }catch(e){} }
 /* tocar en un equipo: si está dormido se "despierta" transfiriéndole la reproducción y se reintenta ante errores 5xx */
@@ -218,11 +220,11 @@ async function playOn(dev, body){
    y, al volver, el tema elegido parte solo en este teléfono. */
 let pending = null;
 const phoneOf = list => list.find(d => d.type === 'Smartphone' || d.type === 'Tablet');
-function wakeSpotify(i, ms){ pending = { i, ms, t: Date.now() }; toast('Abriendo Spotify… vuelve a La Tocata y el tema parte solo'); setTimeout(() => { location.href = 'spotify:'; }, 400); }
+function wakeSpotify(i, ms){ log('abriendo Spotify (tema ' + (i + 1) + ')'); pending = { i, ms, t: Date.now() }; toast('Abriendo Spotify… vuelve a La Tocata y el tema parte solo'); setTimeout(() => { location.href = 'spotify:'; }, 400); }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && !pending && !st.demo) lastPoll = 0; });
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState !== 'visible' || !pending || Date.now() - pending.t > 10 * 60000) return;
-  const p = pending; toast('Conectando con Spotify…');
+  const p = pending; log('vuelta desde Spotify'); toast('Conectando con Spotify…');
   /* si Spotify ya está tocando este disco (a veces la orden llega aunque responda con error), se sigue desde ahí */
   try{ const s = await SP.state(); if(s && s.is_playing && matchItem(s) >= 0){ pending = null; if(s.device && s.device.id){ st.dev = s.device.id; LS.set('dev', s.device.id); devLabel(); } lastPoll = 0; await poll(); toast('Suena en este equipo'); return; } }catch(e){}
   for(let k = 0; k < 8; k++){ let list = []; try{ list = await SP.devices(); }catch(e){}
@@ -271,6 +273,10 @@ function pickDevice(manual, list){
 }
 async function devLabel(){ const n = $d('#dk-devn'); if(st.demo){ n.textContent = 'Demo'; return; } if(st.dev && st.dev === SDK.id){ n.textContent = 'Este equipo'; return; }
   try{ const l = await SP.devices(), d = l.find(x => x.id === st.dev) || l.find(x => x.is_active); n.textContent = d ? d.name : 'Elegir equipo'; }catch(e){ n.textContent = 'Elegir equipo'; } }
+/* registro para diagnosticar: mantener apretado el nombre del disco 1 segundo para verlo */
+const LOG = []; function log(t){ const d = new Date(); LOG.push(d.toTimeString().slice(0, 8) + ' ' + t); if(LOG.length > 40) LOG.shift(); }
+function showLog(){ let m = document.getElementById('dk-log'); if(m){ m.remove(); return; } m = document.createElement('pre'); m.id = 'dk-log'; m.textContent = 'La Tocata v' + (window.LT_VERSION || '') + '\n' + LOG.join('\n'); m.onclick = () => m.remove();
+  m.style.cssText = 'position:fixed;inset:10% 4%;z-index:99;overflow:auto;margin:0;padding:12px;background:#000e;color:#cfc;font:11px/1.45 ui-monospace,monospace;border-radius:10px;white-space:pre-wrap'; document.body.appendChild(m); }
 let tT; function toast(t, ms){ const e = $d("#dk-toast"); e.textContent = t; e.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => e.classList.remove("on"), ms || 4200); }
 
 /* ---------- lista de temas (reverso de la funda) ---------- */
@@ -287,7 +293,7 @@ export function showDeck(){ on = true; root.classList.add('on'); layout(); if(!r
 export async function openDeck(rec, { demo, tracks: demoTracks }){
   showDeck();
   const same = st.rec && st.rec.id === rec.id && st.demo === !!demo; if(same) return;
-  if(st.playing && !st.demo) SP.pause(st.dev); setPlaying(false);
+  if(st.playing && !st.demo){ log('pausa: otro disco'); SP.pause(st.dev); } setPlaying(false);
   Object.assign(st, { rec, demo: !!demo, tracks: [], idx: 0, pos: 0, other: false, bands: [] }); arm.target = A_REST; arm.liftT = 1;
   const u = `url('${String(rec.img).replace(/'/g, '%27')}')`;
   recEl.classList.add('away'); $d('#dk-slv').style.backgroundImage = u; labEl.style.backgroundImage = u;
@@ -319,5 +325,5 @@ function loop(){
 function tick(){ if(!st.playing || !st.tracks.length) return; const t = st.tracks[st.idx];
   if(cur() >= t.ms){ if(st.idx < st.tracks.length - 1){ st.idx++; st.pos = 0; st.baseAt = performance.now(); drawList(); } else endOfRecord(); } }
 /* fin del disco: como un vinilo, se detiene (Spotify si no seguiría con su reproducción automática) */
-function endOfRecord(){ setPlaying(false); st.pos = 0; st.ended = performance.now(); arm.liftT = 1; setTimeout(() => { arm.target = A_REST; }, 400);
-  if(!st.demo){ SP.pause(st.dev).catch(() => {}); toast('Fin del disco'); } }
+/* solo lo visual: a Spotify se le pide pausa recién cuando la sincronización confirma que saltó a otra canción */
+function endOfRecord(){ log('fin del disco (reloj)'); setPlaying(false); st.pos = 0; st.ended = performance.now(); arm.liftT = 1; setTimeout(() => { arm.target = A_REST; }, 400); lastPoll = performance.now() - 2500; }

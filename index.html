@@ -92,6 +92,11 @@ body.landing #land{display:flex}
 #land .ver{font:400 20px "Oswald",sans-serif;letter-spacing:5px;color:rgba(240,200,140,.6);margin-bottom:6px}
 #skip{position:absolute;right:48px;bottom:40px;z-index:20;font:400 22px "DM Sans",sans-serif;color:rgba(255,255,255,.6);background:rgba(0,0,0,.35);padding:10px 20px;border-radius:999px;opacity:0;transition:opacity .5s;pointer-events:none}
 #skip.show{opacity:1}
+/* parpadeo en primera persona para tapar los cortes entre clips */
+#blink{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+#blink i{position:absolute;left:-10%;width:120%;height:60%;background:#000;box-shadow:0 0 90px 70px #000;transform:translateY(-110%)}
+#blink i.t{top:0;border-radius:0 0 50% 50%/0 0 45% 45%}
+#blink i.b{bottom:0;border-radius:50% 50% 0 0/45% 45% 0 0;transform:translateY(110%)}
 
 /* barra, avisos, ayuda, panel */
 #hud{position:fixed;top:16px;left:16px;right:16px;display:flex;gap:10px;align-items:center;z-index:30;opacity:0;transition:opacity .5s;pointer-events:none}
@@ -143,13 +148,14 @@ body.landing #land{display:flex}
   <div id="slot" title="Ranura de monedas"></div>
   <div id="land"></div>
   <div id="skip">OK para saltar</div>
+  <div id="blink"><i class="t"></i><i class="b"></i></div>
 </div>
 <div id="hud"></div>
 <div id="help"><b>↑ ↓ ← →</b> elegir disco · <b>OK</b> ver temas y tocar<br><b>0–9</b> código de 4 cifras + tema (ej. 0103 02)<br><b>Espacio / ⏯</b> pausa · <b>N / B</b> tema siguiente o anterior<br><b>X / ⏹</b> sacar el disco · <b>E</b> dónde suena · <b>S</b> Spotify</div>
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <pre id="log" hidden></pre>
-<audio id="amb" src="media/ambiente.m4a?v=1.1.1" loop preload="auto"></audio>
-<script type="module" src="js/main.js?v=1.1.1"></script>
+<audio id="amb" src="media/ambiente.m4a?v=1.1.2" loop preload="auto"></audio>
+<script type="module" src="js/main.js?v=1.1.2"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.1.1';
-import { demoAlbums, demoTracks } from './demo.js?v=1.1.1';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.1.1';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.1.1';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.1.2';
+import { demoAlbums, demoTracks } from './demo.js?v=1.1.2';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.1.2';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.1.2';
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.1.2';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);
@@ -120,6 +120,16 @@ function ambient(vol, ms = 1500){ ambTarget = vol; clearInterval(ambTimer); if(v
   ambTimer = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); amb.volume = Math.max(0, Math.min(1, from + (ambTarget - from) * k)); if(k >= 1){ clearInterval(ambTimer); if(ambTarget === 0) amb.pause(); } }, 50); }
 const ambForMusic = () => ambient(P.playing ? .1 : .5, 2500);
 
+/* ---------- parpadeo: dos pestañeos que tapan el corte entre un clip y el siguiente ---------- */
+function blink(){
+  const t = $('#blink .t'), b = $('#blink .b');
+  const lid = (open, closed) => [{ transform: open }, { transform: closed, offset: .3 }, { transform: closed, offset: .42 }, { transform: open, offset: .7 }, { transform: closed, offset: .8 }, { transform: open }];
+  const opt = { duration: 950, easing: 'ease-in-out' };
+  try{ t.animate(lid('translateY(-110%)', 'translateY(-14%)'), opt); b.animate(lid('translateY(110%)', 'translateY(14%)'), opt); }catch(e){}
+}
+/* llama a fn cuando el video llega al segundo `at` (revisado en cada cuadro, más preciso que timeupdate) */
+function at(v, sec, fn){ let done = false; const chk = () => { if(done) return; if(v.currentTime >= sec || v.ended){ done = true; fn(); return; } if(!v.paused || v.readyState < 3) requestAnimationFrame(chk); }; requestAnimationFrame(chk); }
+
 /* ---------- landing ---------- */
 const land = $('#land');
 function showLanding(){
@@ -143,7 +153,10 @@ async function enter(direct){
   document.body.className = 'intro';
   V.intro.muted = false; V.intro.volume = 1; V.intro.classList.add('fadein');
   const skipHint = $('#skip'); skipHint.classList.add('show'); setTimeout(() => skipHint.classList.remove('show'), 4000);
-  await Promise.race([playClip(V.intro, t => { if(t > 27.5 && !albumsLoaded) loadAlbums(); }), skipWait]);
+  const p = playClip(V.intro, t => { if(t > 27.5 && !albumsLoaded) loadAlbums(); });
+  at(V.intro, 12 - .29, blink);
+  const endAt = () => at(V.intro, (V.intro.duration || 30) - .29, blink); if(V.intro.readyState >= 1) endAt(); else V.intro.addEventListener('loadedmetadata', endAt, { once: true });
+  await Promise.race([p, skipWait]);
   arrive(false);
 }
 let introAt = 0, skipRes = null, skipWait = new Promise(r => { skipRes = r; });

@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.1.0';
-import { demoAlbums, demoTracks } from './demo.js?v=1.1.0';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.1.0';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.1.0';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.1.1';
+import { demoAlbums, demoTracks } from './demo.js?v=1.1.1';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.1.1';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.1.1';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);
@@ -42,10 +42,10 @@ function fit(){ const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage
 addEventListener('resize', fit); fit();
 
 /* ---------- elementos ---------- */
-const bg = $('#bg'), lcd = $('#lcd span'), amb = $('#amb'), cdEl = $('#cd'), cdImg = $('#cd img');
+const mech = $('#mech'), bg = $('#bg'), lcd = $('#lcd span'), amb = $('#amb'), cdEl = $('#cd'), cdImg = $('#cd img');
 const V = {}; ['landing', 'intro', 'next', 'prev', 'load', 'eject'].forEach(n => { V[n] = $('#v-' + n); });
 const IMG = { idle: media('idle', 'jpg'), playing: media('playing', 'jpg') };
-[IMG.idle, IMG.playing].forEach(s => { const i = new Image(); i.src = s; });
+[IMG.idle, IMG.playing].forEach(s => { const i = new Image(); i.src = s; }); mech.style.backgroundImage = `url('${IMG.playing}')`;
 
 const cardEls = CARDS.map((q, j) => { const [w, h] = sizeOf(q), el = document.createElement('div'); el.className = 'card' + (j >= 4 ? ' r' : ''); el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = homography(w, h, q); el.dataset.j = j; $('#cards').appendChild(el); return el; });
 const pageEls = PAGES.map((q, k) => { const [w, h] = sizeOf(q), el = document.createElement('div'); el.className = 'page'; el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = homography(w, h, q); el.dataset.k = k; $('#cards').appendChild(el); return el; });
@@ -272,12 +272,12 @@ async function choose(i, n){
     if(t > 8.3 && !shownPlay){ shownPlay = true; lcdMsg = { t: 'PLAY ' + sel, until: performance.now() + 3500 }; renderLCD(); }
   });
   if(!started) await play(n);
-  bg.src = IMG.playing; cdImg.src = a.img; cdEl.classList.add('on'); loaded = true; hideClip(V.load);
+  bg.src = IMG.playing; cdImg.src = a.img; cdEl.classList.add('on'); mech.classList.add('on'); loaded = true; hideClip(V.load);
   busy = false; ambForMusic(); renderCards(); renderLCD();
 }
 async function ejectDisc(keepBusy){
   if(!loaded || (busy && !keepBusy)) return;
-  busy = true; cdEl.classList.remove('on'); flash('RETURN', 7000);
+  busy = true; cdEl.classList.remove('on'); mech.classList.remove('on'); flash('RETURN', 7000);
   if(P.playing || P.rec) await stop();
   await playClip(V.eject); bg.src = IMG.idle; hideClip(V.eject); loaded = false; lcdMsg = null;
   if(!keepBusy){ busy = false; ambient(.5, 2500); renderCards(); renderLCD(); }

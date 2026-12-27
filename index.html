@@ -74,6 +74,9 @@ body.intro #lcdbox{opacity:0}
 #slot{position:absolute;left:1132px;top:810px;width:56px;height:150px;z-index:6;cursor:pointer}
 #cd{position:absolute;left:1300px;top:470px;width:112px;height:116px;z-index:4;opacity:0;transition:opacity .4s;-webkit-mask-image:url(media/cd-mask.png);mask-image:url(media/cd-mask.png);-webkit-mask-size:100% 100%;mask-size:100% 100%;pointer-events:none}
 #cd.on{opacity:1}
+/* mecanismo con el CD puesto: tapa el brazo en reposo de los clips de giro mientras suena un disco */
+#mech{position:absolute;left:1248px;top:342px;width:262px;height:300px;z-index:3;display:none;background-size:1920px 1080px;background-position:-1248px -342px;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent),linear-gradient(180deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent),linear-gradient(180deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);mask-composite:intersect}
+#mech.on{display:block}
 #cd img{position:absolute;left:16px;top:16px;width:84px;height:84px;border-radius:50%;object-fit:cover;filter:saturate(1.05) brightness(.9)}
 #cd.spin img{animation:spin 1.6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -131,6 +134,7 @@ body.landing #land{display:flex}
   <video id="v-prev" playsinline preload="none"></video>
   <video id="v-load" playsinline preload="none"></video>
   <video id="v-eject" playsinline muted preload="none"></video>
+  <div id="mech"></div>
   <div id="cd"><img alt=""></div>
   <div id="cards"></div>
   <div id="flips"></div>
@@ -145,7 +149,7 @@ body.landing #land{display:flex}
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <pre id="log" hidden></pre>
-<audio id="amb" src="media/ambiente.m4a?v=1.1.0" loop preload="auto"></audio>
-<script type="module" src="js/main.js?v=1.1.0"></script>
+<audio id="amb" src="media/ambiente.m4a?v=1.1.1" loop preload="auto"></audio>
+<script type="module" src="js/main.js?v=1.1.1"></script>
 </body>
 </html>

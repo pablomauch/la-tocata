@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.2';
-import { demoAlbums, demoTracks } from './demo.js?v=1.0.2';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.2';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.2';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.3';
+import { demoAlbums, demoTracks } from './demo.js?v=1.0.3';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.3';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.3';
 
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);

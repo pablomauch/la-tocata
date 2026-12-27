@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.0';
-import { demoAlbums, demoTracks } from './demo.js?v=1.0.0';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.0';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.0';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.1';
+import { demoAlbums, demoTracks } from './demo.js?v=1.0.1';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.1';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.1';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);
@@ -308,10 +308,11 @@ stage.addEventListener('wheel', e => { if(scene === 'jukebox' && mode === 'brows
 let hudT = 0;
 function hud(show){
   if(scene !== 'jukebox') return;
-  const h = $('#hud'); h.innerHTML = `<button id="h-sp" class="chip">${SP.connected ? 'Spotify · ' + escH(SP.me || 'conectado') : 'Conectar Spotify'}</button>` +
+  const h = $('#hud'); h.innerHTML = `<button id="h-sp" class="chip${SP.connected ? '' : ' pri'}">${SP.connected ? 'Spotify · ' + escH(SP.me || 'conectado') : 'Conectar Spotify para ver tus álbumes'}</button>` +
     (SP.connected ? `<button id="h-dev" class="chip">Suena en: ${escH(P.devName || LS.get('devName', '') || 'elegir')}</button>` : '<span class="chip ghost">Discos de muestra</span>') + `<span class="hint">H ayuda</span>`;
   $('#h-sp').onclick = () => openPanel(); const d = $('#h-dev'); if(d) d.onclick = () => openPanel('devices');
-  h.classList.add('show'); clearTimeout(hudT); hudT = setTimeout(() => h.classList.remove('show'), 6000);
+  /* sin Spotify la barra queda fija, para que se vea cómo conectar */
+  h.classList.add('show'); clearTimeout(hudT); if(SP.connected) hudT = setTimeout(() => h.classList.remove('show'), 6000);
 }
 document.addEventListener('mousemove', () => { if(scene === 'jukebox' && !$('#hud').classList.contains('show')) hud(true); });
 let toastT = 0;

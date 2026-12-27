@@ -1,6 +1,6 @@
 /* La Tocata · reproducción: qué disco está cargado, en qué equipo suena y sincronía con Spotify */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.1';
-import { demoMusic } from './sfx.js?v=1.0.1';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.2';
+import { demoMusic } from './sfx.js?v=1.0.2';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const P = {

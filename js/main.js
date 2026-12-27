@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.1';
-import { demoAlbums, demoTracks } from './demo.js?v=1.0.1';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.1';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.1';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.2';
+import { demoAlbums, demoTracks } from './demo.js?v=1.0.2';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.2';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.2';
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);
@@ -165,7 +165,10 @@ async function arrive(fromBlack){
 async function loadAlbums(){
   albumsLoaded = true; renderLCD();
   let list = [];
-  if(SP.connected){ try{ list = await SP.albums(); if(!list.length) list = await SP.recent(); }catch(e){ toast('No pude leer tus álbumes: ' + e.message, 6000); } }
+  log('Spotify: ' + (SP.connected ? 'conectado como ' + (SP.me || '?') : 'no conectado') + ' · Client ID …' + (SP.cid || '').slice(-6));
+  if(SP.connected){ try{ list = await SP.albums(); log('álbumes guardados: ' + list.length); if(!list.length){ list = await SP.recent(); log('escuchados hace poco: ' + list.length); }
+      toast(list.length ? list.length + ' álbumes en la rocola' : 'Tu biblioteca de Spotify no tiene álbumes guardados. Guarda alguno con el corazón ♡ y vuelve a entrar.', 6000); }
+    catch(e){ log('error al leer álbumes: ' + (e.status || '') + ' ' + e.message); toast('No pude leer tus álbumes (' + (e.status || '') + '): ' + e.message, 8000); } }
   const demo = !SP.connected || !list.length;
   if(demo) list = demoAlbums('albums');
   albums = list.map((a, i) => Object.assign({}, a, { code: code(i), demo }));
@@ -370,7 +373,8 @@ async function start(){
   window.__tocata = { version: VERSION, get scene(){ return scene; }, get albums(){ return albums; }, P, choose, flip, openAlbum, ejectDisc };
   const r = await SP.handleRedirect();
   loop();
-  if(r){ LS.set('visto', true); await arrive(true); toast(r === 'ok' ? 'Spotify conectado' : 'No se pudo conectar Spotify', 5000); if(r === 'ok' && !SDK_OK) setTimeout(() => openPanel('devices'), 1500); return; }
+  if(r) log('vuelta desde Spotify: ' + r);
+  if(r){ LS.set('visto', true); await arrive(true); if(r !== 'ok'){ const er = LS.get('lastErr', ''); log('error de conexión: ' + er); toast('No se pudo conectar Spotify' + (er ? ': ' + er : ''), 8000); } if(r === 'ok' && !SDK_OK) setTimeout(() => openPanel('devices'), 1500); return; }
   showLanding();
 }
 start();

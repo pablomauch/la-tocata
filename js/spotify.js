@@ -35,7 +35,7 @@ export const SP = {
     const q = new URLSearchParams(location.search);
     if(!q.get('code') && !q.get('error')) return null;
     history.replaceState(null, '', this.redirect());
-    if(q.get('error')) return 'error';
+    if(q.get('error')){ try{ localStorage.setItem('lt_lastErr', JSON.stringify(q.get('error'))); }catch(_){} return 'error'; }
     try{
       const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ client_id: this.cid, grant_type: 'authorization_code', code: q.get('code'), redirect_uri: this.redirect(), code_verifier: LS.get('ver', '') }) });
@@ -43,7 +43,7 @@ export const SP = {
       LS.set('tok', { a: j.access_token, r: j.refresh_token, exp: Date.now() + j.expires_in * 1000 }); LS.del('ver'); if(!this.ownCid) this.setCid(this.cid);
       try{ const me = await this.api('/me'); LS.set('me', me.display_name || me.id); LS.set('premium', me.product === 'premium'); }catch(e){}
       return 'ok';
-    }catch(e){ console.warn(e); return 'error'; }
+    }catch(e){ console.warn(e); try{ localStorage.setItem('lt_lastErr', JSON.stringify(String(e.message || e))); }catch(_){} return 'error'; }
   },
   async access(){
     const t = this.tok; if(!t) return null;

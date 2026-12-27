@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.4';
-import { demoAlbums, demoTracks } from './demo.js?v=1.0.4';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.4';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.4';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.1.0';
+import { demoAlbums, demoTracks } from './demo.js?v=1.1.0';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.1.0';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.1.0';
 
-export const VERSION = '1.0.4';
+export const VERSION = '1.1.0';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);
@@ -176,14 +176,58 @@ async function loadAlbums(){
 }
 
 /* ---------- navegación ---------- */
+/* ---------- giro de página: las tarjetas viajan pegadas a la hoja que gira en el video ----------
+   Borde exterior de la hoja (x en px de 1920) medido cuadro a cuadro en cada clip. */
+const FLIPS = {
+  next: [[0, 1210], [.43, 1210], [.5, 1207], [.57, 1200], [.63, 1188], [.7, 1170], [.77, 1145], [.83, 1112], [.9, 1077], [.97, 1027], [1.03, 966], [1.07, 935], [1.1, 905], [1.13, 875], [1.17, 832], [1.2, 804], [1.23, 768], [1.27, 729], [1.3, 696], [1.33, 666], [1.37, 644], [1.4, 618], [1.43, 588], [1.47, 569], [1.5, 557], [1.53, 545], [1.57, 533], [1.6, 525], [1.67, 520], [9, 519]],
+  prev: [[0, 519], [.5, 519], [.57, 520], [.6, 524], [.63, 531], [.67, 539], [.7, 549], [.73, 558], [.8, 580], [.83, 600], [.87, 623], [.9, 649], [.93, 670], [.97, 707], [1, 740], [1.03, 772], [1.07, 811], [1.1, 851], [1.13, 880], [1.17, 905], [1.2, 944], [1.23, 973], [1.27, 1005], [1.3, 1033], [1.33, 1059], [1.37, 1075], [1.4, 1097], [1.43, 1117], [1.47, 1134], [1.5, 1149], [1.53, 1162], [1.57, 1173], [1.6, 1182], [1.63, 1190], [1.67, 1196], [1.7, 1201], [1.73, 1205], [1.8, 1209], [9, 1210]] };
+const HX = 902, FT = [0, .254, .507, .761], FB = [.24, .493, .747, 1];
+const lerp = (a, b, k) => a + (b - a) * k;
+function edgeAt(kf, t){ for(let i = 1; i < kf.length; i++) if(t <= kf[i][0]){ const [t0, x0] = kf[i - 1], [t1, x1] = kf[i]; return lerp(x0, x1, (t - t0) / (t1 - t0)); } return kf[kf.length - 1][1]; }
+/* las 4 tarjetas de la hoja, dado su borde exterior xo */
+function leafQuads(xo){
+  const right = xo >= HX, u = right ? (xo - HX) / (1210 - HX) : (xo - HX) / (HX - 519), au = Math.abs(u);
+  const xi = HX + (right ? 48 : 47) * u, to = 60 + 38 * au * au * au, bo = 745 - to, ti = 126, bi = right ? 628 : 627;
+  return FT.map((ft, k) => { const yi0 = lerp(ti, bi, ft), yi1 = lerp(ti, bi, FB[k]), yo0 = lerp(to, bo, ft), yo1 = lerp(to, bo, FB[k]);
+    return right ? [[xi, yi0], [xo, yo0], [xo, yo1], [xi, yi1]] : [[xo, yo0], [xi, yi0], [xi, yi1], [xo, yo1]]; });
+}
+function cardHTML(a){ return a ? `<img class="cv" src="${escH(a.img)}" alt=""><div class="tx"><b>${a.code}</b><span class="al">${escH(a.name)}</span><span class="ar">${escH(a.artist)}${a.year ? ' · ' + a.year : ''}</span></div>` : ''; }
+function layer(){ const d = document.createElement('div'); d.className = 'flipl'; $('#flips').appendChild(d); return d; }
+function staticCards(lay, slots, sp){ slots.forEach(j => { const q = CARDS[j], [w, h] = sizeOf(q), el = document.createElement('div'); el.className = 'card' + (j >= 4 ? ' r' : ''); el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = homography(w, h, q); el.innerHTML = cardHTML(albums[sp * 8 + j]); lay.appendChild(el); }); }
 async function flip(dir, toSpread){
   if(busy || nSpreads() < 2 && toSpread === undefined) return;
   const target = toSpread !== undefined ? toSpread : (spread + dir + nSpreads()) % nSpreads();
   if(target === spread) return;
-  busy = true; closeTracks(true); $('#cards').classList.add('hide'); flash(dir > 0 ? '>>>' : '<<<', 2200);
-  await wait(140); await playClip(dir > 0 ? V.next : V.prev);
+  busy = true; closeTracks(true); flash(dir > 0 ? '>>>' : '<<<', 2200);
+  const v = dir > 0 ? V.next : V.prev, kf = dir > 0 ? FLIPS.next : FLIPS.prev, from = spread;
+  /* capas: lo que queda quieto, lo que se destapa detrás de la hoja y la hoja misma (frente y dorso) */
+  $('#flips').innerHTML = '';
+  const still = layer(), under = layer(), leaf = layer();
+  if(dir > 0){ staticCards(still, [0, 1, 2, 3], from); staticCards(under, [4, 5, 6, 7], target); }
+  else { staticCards(still, [4, 5, 6, 7], from); staticCards(under, [0, 1, 2, 3], target); }
+  const front = dir > 0 ? [4, 5, 6, 7].map(j => albums[from * 8 + j]) : [0, 1, 2, 3].map(j => albums[from * 8 + j]);
+  const back = dir > 0 ? [0, 1, 2, 3].map(j => albums[target * 8 + j]) : [4, 5, 6, 7].map(j => albums[target * 8 + j]);
+  const leafEls = [0, 1, 2, 3].map(() => { const el = document.createElement('div'); el.className = 'card'; leaf.appendChild(el); return el; });
+  let side = null;
+  const draw = () => {
+    const t = v.currentTime || 0, xo = edgeAt(kf, t), right = xo >= HX, startSide = dir > 0, onFront = right === startSide;
+    const au = Math.abs(right ? (xo - HX) / (1210 - HX) : (xo - HX) / (HX - 519));
+    const qs = leafQuads(xo), list = onFront ? front : back, s = (onFront ? 'f' : 'b') + (right ? 'r' : 'l');
+    if(s !== side){ side = s; leafEls.forEach((el, k) => { el.className = 'card' + (right ? ' r' : ''); el.innerHTML = cardHTML(list[k]); }); }
+    leaf.style.opacity = au < .07 ? 0 : 1; leaf.style.filter = `brightness(${(.72 + .28 * au).toFixed(3)})`;
+    leafEls.forEach((el, k) => { const [w, h] = sizeOf(right ? CARDS[4 + k] : CARDS[k]); el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = homography(w, h, qs[k]); });
+    /* la hoja tapa: el lado destapado se recorta hasta su borde; el lado quieto, cuando la hoja pasa encima */
+    if(dir > 0){ under.style.clipPath = right ? `inset(0 0 0 ${xo.toFixed(1)}px)` : 'none'; still.style.clipPath = right ? 'none' : `inset(0 ${(1920 - xo).toFixed(1)}px 0 0)`; }
+    else { under.style.clipPath = right ? 'none' : `inset(0 ${(1920 - xo).toFixed(1)}px 0 0)`; still.style.clipPath = right ? `inset(0 0 0 ${xo.toFixed(1)}px)` : 'none'; }
+    under.style.filter = `brightness(${(right === startSide ? .8 : .8 + .2 * au).toFixed(3)})`;
+  };
+  let raf = 0; const step = () => { draw(); raf = requestAnimationFrame(step); };
+  draw(); $('#flips').classList.add('on'); $('#cards').classList.add('hide'); step();
+  await playClip(v);
+  cancelAnimationFrame(raf);
   spread = target; if(Math.floor(focus / 8) !== spread) focus = Math.min(albums.length - 1, spread * 8 + (focus % 8));
-  renderCards(); $('#cards').classList.remove('hide'); hideClip(dir > 0 ? V.next : V.prev); busy = false; renderCards(); renderLCD();
+  busy = false; renderCards(); const cs = $('#cards'); cs.style.transition = 'none'; cs.classList.remove('hide'); void cs.offsetWidth;
+  $('#flips').classList.remove('on'); $('#flips').innerHTML = ''; hideClip(v); renderLCD(); requestAnimationFrame(() => requestAnimationFrame(() => { cs.style.transition = ''; }));
 }
 function moveFocus(dx, dy){
   const j = focus - spread * 8, col = j >= 4 ? 1 : 0, row = j % 4;

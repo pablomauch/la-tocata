@@ -32,7 +32,10 @@ video.on{opacity:1}
 /* tarjetas de la rocola */
 #cards{position:absolute;inset:0;opacity:0;transition:opacity .25s ease;z-index:5}
 body.jukebox #cards{opacity:1}
-body.jukebox #cards.hide{opacity:0;transition:opacity .12s ease}
+body.jukebox #cards.hide{opacity:0;transition:none}
+#flips{position:absolute;inset:0;z-index:5;pointer-events:none;display:none}
+#flips.on{display:block}
+.flipl{position:absolute;inset:0}
 .card,.page{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;cursor:pointer}
 .card{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 9px;color:#2a1d12;transition:filter .2s,opacity .2s}
 .card::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,250,238,.0),rgba(120,80,40,.07));pointer-events:none}
@@ -130,6 +133,7 @@ body.landing #land{display:flex}
   <video id="v-eject" playsinline muted preload="none"></video>
   <div id="cd"><img alt=""></div>
   <div id="cards"></div>
+  <div id="flips"></div>
   <div id="lcdbox"><div id="lcd"><span></span></div></div>
   <div id="keys"></div>
   <div id="slot" title="Ranura de monedas"></div>
@@ -141,7 +145,7 @@ body.landing #land{display:flex}
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <pre id="log" hidden></pre>
-<audio id="amb" src="media/ambiente.m4a?v=1.0.4" loop preload="auto"></audio>
-<script type="module" src="js/main.js?v=1.0.4"></script>
+<audio id="amb" src="media/ambiente.m4a?v=1.1.0" loop preload="auto"></audio>
+<script type="module" src="js/main.js?v=1.1.0"></script>
 </body>
 </html>

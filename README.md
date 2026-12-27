@@ -1,14 +1,12 @@
-# La Tocata
+# La Tocata · Rocola
 
-Disquería y tocadiscos virtual conectado a Spotify, para teléfono, iPad, smart TV y Chromecast.
+Una rocola de CD en un pub de playa, conectada a Spotify. Pensada para computador y smart TV (16:9), con teclado o control remoto.
 
-**Versión actual:** v0.7.0: transiciones con clips de video (entrada, batea y tocadiscos, en vertical y horizontal). Antes, v0.5.0: puerta recortada con vidrio transparente (se ve la tienda real a través) y batea dentro de la tienda. Sobre fotos reales: fachada con neón y lluvia, interior con bateas, cajón para hojear discos y tocadiscos visto desde arriba con brazo arrastrable.
+- **Entrada:** ficha dorada → recorrido por la playa y el pub (se salta con OK; desde la segunda visita se puede ir directo a la rocola).
+- **Rocola:** tus álbumes guardados de Spotify en las tarjetas, 8 por página. Flechas para elegir, OK para ver los temas y tocar. Códigos de 4 cifras + tema (ej. `0103 02`) con los números del teclado o del control.
+- **Sonido:** en computador suena en el propio navegador (Spotify Premium). En TV suena en otro equipo con Spotify (la app del TV, una Alexa, un parlante): tecla **E** para elegir.
+- Teclas: Espacio pausa · N/B tema siguiente o anterior · X sacar el disco · S Spotify · H ayuda · L registro.
 
-- Toca o desliza hacia arriba para entrar (en el TV: botón OK).
-- `?lite` en la URL fuerza el modo liviano para equipos con poca GPU.
+La versión anterior (tocadiscos de vinilo) quedó en `/v0/`.
 
-Hecha con HTML, CSS y JavaScript sin dependencias. Las fotos están en `img/`.
-
-## Logo
-
-En `assets/`: ícono de la app (`icon.svg` y PNG en 180/192/512), y el logotipo en versión neón (`logo-neon.svg`, fondo transparente), oscura (`logo-dark.svg`) y clara (`logo-light.svg`). La "o" de Tocata es un disco.
+`./bump.sh X.Y.Z` cambia la versión en la app, `version.json`, imports y medios.

@@ -69,7 +69,7 @@ export const SP = {
   async pages(path, max){ let out = [], url = path; while(url && out.length < max){ const j = await this.api(url); out = out.concat(j.items || []); url = j.next ? j.next.replace('https://api.spotify.com/v1', '') : null; } return out; },
   async albums(){
     const items = await this.pages('/me/albums?limit=50', 200);
-    return items.map(it => it.album).filter(Boolean).map(a => ({ id: a.id, kind: 'album', uri: a.uri, name: a.name, artist: a.artists.map(x => x.name).join(', '), img: img(a.images), year: (a.release_date || '').slice(0, 4) }));
+    return items.map(it => it.album).filter(Boolean).map(a => ({ id: a.id, kind: 'album', uri: a.uri, name: a.name, artist: a.artists.map(x => x.name).join(', '), img: img(a.images, 1), year: (a.release_date || '').slice(0, 4) }));
   },
   async playlists(){
     const items = await this.pages('/me/playlists?limit=50', 100);
@@ -78,7 +78,7 @@ export const SP = {
   async recent(){
     const j = await this.api('/me/player/recently-played?limit=50'), seen = new Set(), out = [];
     for(const it of (j.items || [])){ const a = it.track && it.track.album; if(!a || seen.has(a.id)) continue; seen.add(a.id);
-      out.push({ id: a.id, kind: 'album', uri: a.uri, name: a.name, artist: a.artists.map(x => x.name).join(', '), img: img(a.images), year: (a.release_date || '').slice(0, 4) }); }
+      out.push({ id: a.id, kind: 'album', uri: a.uri, name: a.name, artist: a.artists.map(x => x.name).join(', '), img: img(a.images, 1), year: (a.release_date || '').slice(0, 4) }); }
     return out;
   },
   async tracks(rec){

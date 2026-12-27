@@ -76,14 +76,14 @@ body.intro #lcdbox{opacity:0}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* landing */
-#land{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:180px;gap:22px;transition:opacity .6s}
+#land{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:736px;gap:20px;transition:opacity .6s}
 body.landing #land{display:flex}
 #land.out{opacity:0}
 .cta{border:1px solid rgba(230,190,120,.7);background:linear-gradient(180deg,rgba(60,40,20,.55),rgba(20,12,6,.7));color:#f6dfb0;font:600 34px "Oswald",sans-serif;letter-spacing:3px;text-transform:uppercase;padding:20px 54px;border-radius:999px;cursor:pointer;box-shadow:0 0 30px rgba(230,170,80,.15);transition:transform .2s,box-shadow .2s,background .2s;outline:none}
 .cta:hover,.cta:focus{transform:scale(1.04);box-shadow:0 0 42px rgba(240,180,90,.45);background:linear-gradient(180deg,rgba(90,60,25,.7),rgba(30,18,8,.8))}
 .cta2{border:0;background:none;color:rgba(240,220,190,.55);font:400 22px "DM Sans",sans-serif;cursor:pointer;padding:8px 18px;border-radius:999px;outline:none}
 .cta2:hover,.cta2:focus{color:#f6dfb0;background:rgba(255,255,255,.06)}
-#land .ver{position:absolute;left:0;right:0;top:732px;text-align:center;font:400 20px "Oswald",sans-serif;letter-spacing:5px;color:rgba(240,200,140,.6)}
+#land .ver{font:400 20px "Oswald",sans-serif;letter-spacing:5px;color:rgba(240,200,140,.6);margin-bottom:6px}
 #skip{position:absolute;right:48px;bottom:40px;z-index:20;font:400 22px "DM Sans",sans-serif;color:rgba(255,255,255,.6);background:rgba(0,0,0,.35);padding:10px 20px;border-radius:999px;opacity:0;transition:opacity .5s;pointer-events:none}
 #skip.show{opacity:1}
 
@@ -141,7 +141,7 @@ body.landing #land{display:flex}
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <pre id="log" hidden></pre>
-<audio id="amb" src="media/ambiente.m4a?v=1.0.3" loop preload="auto"></audio>
-<script type="module" src="js/main.js?v=1.0.3"></script>
+<audio id="amb" src="media/ambiente.m4a?v=1.0.4" loop preload="auto"></audio>
+<script type="module" src="js/main.js?v=1.0.4"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 /* La Tocata · rocola de un pub de playa (computador y smart TV) */
-import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.3';
-import { demoAlbums, demoTracks } from './demo.js?v=1.0.3';
-import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.3';
-import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.3';
+import { SP, SDK, SDK_OK, LS } from './spotify.js?v=1.0.4';
+import { demoAlbums, demoTracks } from './demo.js?v=1.0.4';
+import { coin, key, blip, initAudio, demoMusic } from './sfx.js?v=1.0.4';
+import { P, LOG, log, load, play, pause, resume, stop, tick, devices, setDevice } from './player.js?v=1.0.4';
 
-export const VERSION = '1.0.3';
+export const VERSION = '1.0.4';
 const ua = navigator.userAgent;
 const isTV = /TV|SMART-TV|SmartTV|CrKey|AFT|BRAVIA|Tizen|Web0S|webOS|HbbTV|NetCast/i.test(ua) || /[?&]tv=1/.test(location.search);
 const $ = s => document.querySelector(s);
@@ -125,7 +125,7 @@ const land = $('#land');
 function showLanding(){
   scene = 'landing'; document.body.className = 'landing';
   const visited = LS.get('visto', false);
-  land.innerHTML = `<button class="cta" id="go">Entrá a La Tocata</button>${visited ? '<button class="cta2" id="direct">Ir directamente a la rocola</button>' : ''}<div class="ver">v${VERSION}</div>`;
+  land.innerHTML = `<div class="ver">v${VERSION}</div><button class="cta" id="go">Entrá a La Tocata</button>${visited ? '<button class="cta2" id="direct">Ir directamente a la rocola</button>' : ''}`;
   V.landing.src = media('landing', 'mp4'); V.landing.loop = true; V.landing.muted = true; const p = V.landing.play(); if(p && p.catch) p.catch(() => {});
   V.landing.classList.add('on');
   V.intro.src = media('intro', 'mp4'); V.intro.preload = 'auto';
